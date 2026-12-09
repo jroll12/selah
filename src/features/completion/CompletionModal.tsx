@@ -1,4 +1,18 @@
+import { useCallback, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LoadedPassage } from '@/content/load';
+import { Thumbnail } from '@/features/library/Thumbnail';
+import { deriveProgress } from '@/game/progress';
+import { useProgress } from '@/store/progress';
+import { useSession } from '@/store/session';
+import { useTheme } from '@/theme/ThemeProvider';
+import { radii } from '@/theme/tokens';
+import { Button } from '@/ui/Button';
+import { Txt } from '@/ui/Txt';
+import { printArt, saveArt } from './exportArt';
+import { SAVE_COPY } from './exportSpec';
+import { ActionButton, CloseButton, ModalShell, StatusLine, useFocusOnOpen } from './modalKit';
 
 /**
  * M2 contract (workstream c owns this file). Visible when useSession().modal === 'complete'.
@@ -16,6 +30,140 @@ export interface CompletionModalProps {
   onWatchReplay(): void;
 }
 
-export function CompletionModal(_props: CompletionModalProps) {
-  return null;
+export function CompletionModal({ lp, order, onWatchReplay }: CompletionModalProps) {
+  const visible = useSession((s) => s.modal === 'complete');
+  const id = lp.passage.id;
+
+  const close = useCallback(() => {
+    useSession.getState().setModal('none');
+    useProgress.getState().markCompletionSeen(id);
+  }, [id]);
+
+  const readPassage = useCallback(() => {
+    const session = useSession.getState();
+    session.setModal('none');
+    useProgress.getState().markCompletionSeen(id);
+    session.openSheet('passage');
+  }, [id]);
+
+  return (
+    <ModalShell visible={visible} onClose={close} align="center">
+      {visible && (
+        <CompleteCard
+          lp={lp}
+          order={order}
+          onClose={close}
+          onRead={readPassage}
+          onWatchReplay={onWatchReplay}
+        />
+      )}
+    </ModalShell>
+  );
 }
+
+function CompleteCard({
+  lp,
+  order,
+  onClose,
+  onRead,
+  onWatchReplay,
+}: {
+  lp: LoadedPassage;
+  order: number[];
+  onClose(): void;
+  onRead(): void;
+  onWatchReplay(): void;
+}) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const headingRef = useFocusOnOpen(true);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState<'save' | 'print' | null>(null);
+
+  // The modal only shows a finished drawing, so every region is filled.
+  const filled = useMemo(() => deriveProgress(lp.geometry, order).filled, [lp.geometry, order]);
+  const artWidth = Math.min(width - 40 - 40, 420);
+
+  const run = useCallback(
+    async (kind: 'save' | 'print') => {
+      if (busy) return;
+      setBusy(kind);
+      setStatus(kind === 'save' ? SAVE_COPY.saving : SAVE_COPY.printing);
+      // Let the status paint before the synchronous render work starts.
+      await new Promise((r) => setTimeout(r, 30));
+      const result = kind === 'save' ? await saveArt(lp) : await printArt(lp);
+      setStatus(result.message);
+      setBusy(null);
+    },
+    [busy, lp],
+  );
+
+  return (
+    <View
+      accessibilityViewIsModal
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.line,
+          maxHeight: height - insets.top - insets.bottom - 24,
+        },
+      ]}
+    >
+      <View style={styles.closeRow}>
+        <CloseButton onPress={onClose} />
+      </View>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.art}>
+          <Thumbnail lp={lp} filled={filled} width={artWidth} />
+        </View>
+        <View style={styles.titleBox}>
+          <View ref={headingRef} accessible accessibilityRole="header" tabIndex={-1}>
+            <Txt variant="title" style={styles.center}>
+              {`${lp.passage.title} complete`}
+            </Txt>
+          </View>
+          <Txt variant="small" color="muted" style={styles.center}>
+            {lp.passage.translationName}
+          </Txt>
+        </View>
+        <Button label="Watch replay" kind="text" onPress={onWatchReplay} />
+        <Button label="Read the passage" onPress={onRead} />
+        <View style={styles.actions}>
+          <ActionButton
+            label={busy === 'save' ? 'Saving' : 'Save'}
+            accessibilityLabel="Save picture"
+            icon="download"
+            disabled={busy !== null}
+            onPress={() => run('save')}
+          />
+          <ActionButton
+            label="Print"
+            accessibilityLabel="Print picture and passage"
+            icon="print"
+            disabled={busy !== null}
+            onPress={() => run('print')}
+          />
+        </View>
+        <StatusLine message={status} />
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    width: '100%',
+    maxWidth: 520,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  closeRow: { position: 'absolute', top: 6, right: 6, zIndex: 2 },
+  content: { padding: 20, paddingTop: 52, gap: 12 },
+  art: { alignItems: 'center' },
+  titleBox: { gap: 2, alignItems: 'center' },
+  center: { textAlign: 'center' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+});
