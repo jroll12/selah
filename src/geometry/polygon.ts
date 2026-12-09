@@ -38,7 +38,10 @@ export function parsePathRings(d: string): number[][] {
     }
   }
   if (pending !== null) throw new Error('Odd coordinate count in path');
-  const leftover = d.replace(re, '').trim().replace(/[\s,]+/g, '');
+  const leftover = d
+    .replace(re, '')
+    .trim()
+    .replace(/[\s,]+/g, '');
   if (leftover.length > 0) throw new Error(`Unsupported path content: "${leftover.slice(0, 12)}"`);
   if (!/[Zz]\s*$/.test(d.trim())) throw new Error('Path is not closed with Z');
   for (const ring of rings) {
@@ -49,7 +52,13 @@ export function parsePathRings(d: string): number[][] {
 }
 
 /** Even-odd point in polygon over one flat ring. */
-export function pointInRing(pts: ArrayLike<number>, start: number, end: number, x: number, y: number): boolean {
+export function pointInRing(
+  pts: ArrayLike<number>,
+  start: number,
+  end: number,
+  x: number,
+  y: number,
+): boolean {
   'worklet';
   let inside = false;
   const count = (end - start) / 2;
@@ -64,7 +73,13 @@ export function pointInRing(pts: ArrayLike<number>, start: number, end: number, 
 }
 
 /** Squared distance from a point to the edges of one flat ring. */
-export function distSqToRing(pts: ArrayLike<number>, start: number, end: number, x: number, y: number): number {
+export function distSqToRing(
+  pts: ArrayLike<number>,
+  start: number,
+  end: number,
+  x: number,
+  y: number,
+): number {
   'worklet';
   let best = Infinity;
   const count = (end - start) / 2;

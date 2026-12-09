@@ -6,7 +6,11 @@ export function fillsToUnlock(set: VerseSet, total: number): number {
 }
 
 /** Number of sets unlocked at this fill count (sets are in ascending order). */
-export function unlockedSetCount(sets: readonly VerseSet[], filledCount: number, total: number): number {
+export function unlockedSetCount(
+  sets: readonly VerseSet[],
+  filledCount: number,
+  total: number,
+): number {
   let count = 0;
   for (const s of sets) {
     if (filledCount * 100 >= s.unlockAtPercent * total) count++;

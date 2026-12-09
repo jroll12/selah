@@ -1,5 +1,11 @@
 import { buildGeometry } from '../geometry/build';
-import { applyFill, deriveProgress, nextSelectedColor, percentFilled, unfinishedColors } from '../game/progress';
+import {
+  applyFill,
+  deriveProgress,
+  nextSelectedColor,
+  percentFilled,
+  unfinishedColors,
+} from '../game/progress';
 import { fillsToUnlock, lockedSetText, regionsUntilUnlock, unlockedSetCount } from '../game/unlock';
 import { hintZoom, pickHintRegion } from '../game/hint';
 import { numberStyle } from '../game/numberStyle';
@@ -145,10 +151,12 @@ describe('share text', () => {
   it('never includes empty sections', () => {
     const empty = { observe: 'x', apply: '  ', pray: '' };
     expect(defaultShareInclude(empty)).toEqual({ observe: true, apply: false, pray: false });
-    expect(buildShareText('Psalm 23', 'BSB', empty, { observe: true, apply: true, pray: true })).toBe(
-      'Psalm 23 (BSB)\n\nObserve\nx',
-    );
-    expect(canShare({ observe: '', apply: '', pray: '' }, { observe: true, apply: true, pray: true })).toBe(false);
+    expect(
+      buildShareText('Psalm 23', 'BSB', empty, { observe: true, apply: true, pray: true }),
+    ).toBe('Psalm 23 (BSB)\n\nObserve\nx');
+    expect(
+      canShare({ observe: '', apply: '', pray: '' }, { observe: true, apply: true, pray: true }),
+    ).toBe(false);
     expect(hasAnyReflection({ observe: '', apply: '', pray: ' ' })).toBe(false);
   });
 });

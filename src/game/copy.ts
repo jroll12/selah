@@ -1,6 +1,7 @@
 /** User-facing strings that logic depends on. Kept in one place for tests and review. */
 
-export const FIRST_RUN_STATUS = 'Pick a color below, then tap its number on the picture. Pinch to zoom.';
+export const FIRST_RUN_STATUS =
+  'Pick a color below, then tap its number on the picture. Pinch to zoom.';
 
 export function wrongColorMessage(n: number): string {
   return `That is a ${n}. Color ${n} is selected, tap again to fill.`;

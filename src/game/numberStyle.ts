@@ -23,6 +23,9 @@ export function numberStyle(r: number, scale: number): NumberStyle {
   const visible = rs >= NUMBERS.hideBelowRadiusPt;
   const span = NUMBERS.fullOpacityAtRadiusPt - NUMBERS.hideBelowRadiusPt;
   const opacity = visible ? Math.min(1, (rs - NUMBERS.hideBelowRadiusPt) / span) : 0;
-  const fontSize = Math.min(NUMBERS.maxFontPt, Math.max(NUMBERS.minFontPt, rs * NUMBERS.fontPerRadius));
+  const fontSize = Math.min(
+    NUMBERS.maxFontPt,
+    Math.max(NUMBERS.minFontPt, rs * NUMBERS.fontPerRadius),
+  );
   return { visible, opacity, fontSize };
 }

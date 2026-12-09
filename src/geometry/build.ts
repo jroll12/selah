@@ -108,7 +108,8 @@ export function buildGeometry(passage: PassageV2): PassageGeometry {
 /** True when the point (puzzle units) is inside region i (even-odd over its rings). */
 export function regionContains(g: PassageGeometry, i: number, x: number, y: number): boolean {
   const b = i * 4;
-  if (x < g.bbox[b]! || y < g.bbox[b + 1]! || x > g.bbox[b + 2]! || y > g.bbox[b + 3]!) return false;
+  if (x < g.bbox[b]! || y < g.bbox[b + 1]! || x > g.bbox[b + 2]! || y > g.bbox[b + 3]!)
+    return false;
   let inside = false;
   for (let ring = g.regionRing[i]!; ring < g.regionRing[i + 1]!; ring++) {
     if (pointInRing(g.pts, g.ringStart[ring]!, g.ringStart[ring + 1]!, x, y)) inside = !inside;

@@ -3,11 +3,17 @@ import { join } from 'node:path';
 import type { PassageV2 } from '../content/schema';
 
 export function readPsalm23(): PassageV2 {
-  return JSON.parse(readFileSync(join(__dirname, '../../content/psalm-23.json'), 'utf8')) as PassageV2;
+  return JSON.parse(
+    readFileSync(join(__dirname, '../../content/psalm-23.json'), 'utf8'),
+  ) as PassageV2;
 }
 
 /** A small valid-shaped passage built from squares, for focused tests. */
-export function squaresPassage(opts: { colors: number; regions: number; size?: number }): PassageV2 {
+export function squaresPassage(opts: {
+  colors: number;
+  regions: number;
+  size?: number;
+}): PassageV2 {
   const size = opts.size ?? 20;
   const perRow = Math.ceil(Math.sqrt(opts.regions));
   const regions = Array.from({ length: opts.regions }, (_, i) => {

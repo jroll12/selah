@@ -1,0 +1,323 @@
+import {
+  Canvas,
+  createPicture,
+  Group,
+  Picture,
+  Skia,
+  useFont,
+  type SkSize,
+} from '@shopify/react-native-skia';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { Platform, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import {
+  Easing,
+  useDerivedValue,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import type { LoadedPassage } from '@/content/load';
+import { isSecondTap, type TapStamp } from '@/game/tapSequence';
+import {
+  clampViewport,
+  clampZoom,
+  doubleTapTarget,
+  fitScale,
+  type Size,
+  type Viewport,
+} from '@/geometry/viewport';
+import { buildBasePicture } from '@/render/basePicture';
+import { drawNumbers, type NumberLabels } from '@/render/numbers';
+import { getRegionPaths } from '@/render/paths';
+import { art } from '@/theme/tokens';
+import { numberFontAsset } from '@/theme/fonts';
+
+/** Outline width on screen, in points. */
+const OUTLINE_PT = 0.75;
+const ANIM_MS = 320;
+
+export interface PuzzleCanvasHandle {
+  /** Animate to a viewport (hint, completion zoom-out). Instant with reduced motion. */
+  animateTo(v: Viewport, onDone?: () => void): void;
+  getViewport(): Viewport;
+}
+
+export interface PuzzleCanvasProps {
+  lp: LoadedPassage;
+  filled: Uint8Array;
+  selected: number | null;
+  showMatching: boolean;
+  /** Viewport restored from storage. Read once on mount. */
+  initialViewport: Viewport;
+  /** A single tap at puzzle point (x, y); scale is points per puzzle unit. */
+  onTapPuzzle(x: number, y: number, scale: number): void;
+  /** Second tap of a double tap (after zoom toggles). */
+  onDoubleTap?(): void;
+  /** Called when a gesture or animation settles. Persist it here. */
+  onViewportSettled(v: Viewport): void;
+  style?: ViewStyle;
+}
+
+export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(function PuzzleCanvas(
+  {
+    lp,
+    filled,
+    selected,
+    showMatching,
+    initialViewport,
+    onTapPuzzle,
+    onDoubleTap,
+    onViewportSettled,
+    style,
+  },
+  ref,
+) {
+  const puzzle: Size = useMemo(
+    () => ({ width: lp.geometry.width, height: lp.geometry.height }),
+    [lp.geometry.width, lp.geometry.height],
+  );
+  const reduceMotion = useReducedMotion();
+  const paths = useMemo(() => getRegionPaths(lp), [lp]);
+
+  // View size: shared value for worklets, state for JS-side hit testing and outline width.
+  const size = useSharedValue<SkSize>({ width: 0, height: 0 });
+  const [jsSize, setJsSize] = useState<Size>({ width: 0, height: 0 });
+  const onLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const { width, height } = e.nativeEvent.layout;
+      size.value = { width, height };
+      setJsSize({ width, height });
+    },
+    [size],
+  );
+
+  const zoom = useSharedValue(initialViewport.zoom);
+  const cx = useSharedValue(initialViewport.cx);
+  const cy = useSharedValue(initialViewport.cy);
+  const [settledZoom, setSettledZoom] = useState(initialViewport.zoom);
+
+  const transform = useDerivedValue(() => {
+    const s = fitScale(size.value, puzzle) * zoom.value;
+    return {
+      scale: s,
+      tx: size.value.width / 2 - cx.value * s,
+      ty: size.value.height / 2 - cy.value * s,
+    };
+  });
+  const groupTransform = useDerivedValue(() => [
+    { translateX: transform.value.tx },
+    { translateY: transform.value.ty },
+    { scale: transform.value.scale },
+  ]);
+
+  // Base layer: re-recorded only when fills, selection, tint or the settled zoom change.
+  const settledScale = fitScale(jsSize, puzzle) * settledZoom;
+  const picture = useMemo(
+    () =>
+      buildBasePicture(lp, paths, {
+        filled,
+        selected,
+        showMatching,
+        outlineWidth: settledScale > 0 ? OUTLINE_PT / settledScale : 1,
+      }),
+    [lp, paths, filled, selected, showMatching, settledScale],
+  );
+
+  // Numbers layer: drawn per frame in screen space.
+  const font = useFont(numberFontAsset, 100);
+  const labels: NumberLabels | null = useMemo(() => {
+    if (!font) return null;
+    const g = lp.geometry;
+    const text = Array.from(g.n, (n) => String(n));
+    return {
+      x: Array.from(g.labelX),
+      y: Array.from(g.labelY),
+      r: Array.from(g.r),
+      n: Array.from(g.n),
+      text,
+      width100: text.map((t) => font.getTextWidth(t)),
+    };
+  }, [font, lp]);
+  const filledSV = useSharedValue<number[]>(Array.from(filled));
+  useEffect(() => {
+    filledSV.value = Array.from(filled);
+  }, [filled, filledSV]);
+  const numberPaint = useMemo(() => {
+    const p = Skia.Paint();
+    p.setAntiAlias(true);
+    p.setColor(Skia.Color(art.numberInk));
+    return p;
+  }, []);
+  const numbers = useDerivedValue(() => {
+    const t = transform.value;
+    const f = filledSV.value;
+    return createPicture((canvas) => {
+      if (!font || !labels) return;
+      drawNumbers(
+        canvas,
+        labels,
+        f,
+        t.scale,
+        t.tx,
+        t.ty,
+        size.value.width,
+        size.value.height,
+        font,
+        numberPaint,
+      );
+    });
+  });
+
+  // Settling: persist the viewport and re-record outlines for the new zoom.
+  const settle = useCallback(
+    (v: Viewport) => {
+      setSettledZoom(v.zoom);
+      onViewportSettled(v);
+    },
+    [onViewportSettled],
+  );
+
+  const animateTo = useCallback(
+    (target: Viewport, onDone?: () => void) => {
+      const v = clampViewport(target, size.value, puzzle);
+      const finish = () => {
+        settle(v);
+        onDone?.();
+      };
+      if (reduceMotion) {
+        zoom.value = v.zoom;
+        cx.value = v.cx;
+        cy.value = v.cy;
+        finish();
+        return;
+      }
+      const cfg = { duration: ANIM_MS, easing: Easing.out(Easing.cubic) };
+      zoom.value = withTiming(v.zoom, cfg);
+      cx.value = withTiming(v.cx, cfg);
+      cy.value = withTiming(v.cy, cfg, (done) => {
+        if (done) scheduleOnRN(finish);
+      });
+    },
+    [cx, cy, puzzle, reduceMotion, settle, size, zoom],
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      animateTo,
+      getViewport: () => ({ zoom: zoom.value, cx: cx.value, cy: cy.value }),
+    }),
+    [animateTo, cx, cy, zoom],
+  );
+
+  // Gestures. Pinch zooms around the focal point; one finger pans; taps act immediately.
+  const start = useSharedValue({ zoom: 1, px: 0, py: 0 });
+  const lastTap = useRef<TapStamp | null>(null);
+  const handleTap = useCallback(
+    (x: number, y: number) => {
+      const stamp = { t: Date.now(), x, y };
+      if (isSecondTap(lastTap.current, stamp)) {
+        lastTap.current = null;
+        const current = { zoom: zoom.value, cx: cx.value, cy: cy.value };
+        animateTo(doubleTapTarget(current, x, y, size.value, puzzle));
+        onDoubleTap?.();
+        return;
+      }
+      lastTap.current = stamp;
+      const s = fitScale(size.value, puzzle) * zoom.value;
+      if (s <= 0) return;
+      const tx = size.value.width / 2 - cx.value * s;
+      const ty = size.value.height / 2 - cy.value * s;
+      onTapPuzzle((x - tx) / s, (y - ty) / s, s);
+    },
+    [animateTo, cx, cy, onDoubleTap, onTapPuzzle, puzzle, size, zoom],
+  );
+
+  // Built once per callback change, not on every render (fills re-render this component).
+  const gesture = useMemo(() => {
+    const pinch = Gesture.Pinch()
+      .onStart((e) => {
+        const s = fitScale(size.value, puzzle) * zoom.value;
+        const tx = size.value.width / 2 - cx.value * s;
+        const ty = size.value.height / 2 - cy.value * s;
+        start.value = { zoom: zoom.value, px: (e.focalX - tx) / s, py: (e.focalY - ty) / s };
+      })
+      .onUpdate((e) => {
+        const z = clampZoom(start.value.zoom * e.scale);
+        const s = fitScale(size.value, puzzle) * z;
+        const v = clampViewport(
+          {
+            zoom: z,
+            cx: start.value.px - (e.focalX - size.value.width / 2) / s,
+            cy: start.value.py - (e.focalY - size.value.height / 2) / s,
+          },
+          size.value,
+          puzzle,
+        );
+        zoom.value = v.zoom;
+        cx.value = v.cx;
+        cy.value = v.cy;
+      })
+      .onEnd(() => {
+        scheduleOnRN(settle, { zoom: zoom.value, cx: cx.value, cy: cy.value });
+      });
+
+    const pan = Gesture.Pan()
+      .maxPointers(1)
+      .minDistance(8)
+      .onChange((e) => {
+        const s = fitScale(size.value, puzzle) * zoom.value;
+        const v = clampViewport(
+          { zoom: zoom.value, cx: cx.value - e.changeX / s, cy: cy.value - e.changeY / s },
+          size.value,
+          puzzle,
+        );
+        cx.value = v.cx;
+        cy.value = v.cy;
+      })
+      .onEnd(() => {
+        scheduleOnRN(settle, { zoom: zoom.value, cx: cx.value, cy: cy.value });
+      });
+
+    const tap = Gesture.Tap()
+      .maxDuration(250)
+      .maxDistance(8)
+      .runOnJS(true)
+      .onEnd((e, success) => {
+        if (success) handleTap(e.x, e.y);
+      });
+
+    return Gesture.Simultaneous(pinch, pan, tap);
+  }, [cx, cy, handleTap, puzzle, settle, size, start, zoom]);
+
+  return (
+    <GestureDetector gesture={gesture}>
+      <View style={[styles.fill, webNoTouchScroll, style]} onLayout={onLayout} collapsable={false}>
+        <Canvas style={styles.fill}>
+          <Group transform={groupTransform}>
+            <Picture picture={picture} />
+          </Group>
+          <Picture picture={numbers} />
+        </Canvas>
+      </View>
+    </GestureDetector>
+  );
+});
+
+/** On web, stop the browser from scrolling or zooming the page while the user pans the art. */
+const webNoTouchScroll =
+  Platform.OS === 'web' ? ({ touchAction: 'none' } as unknown as ViewStyle) : null;
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+});

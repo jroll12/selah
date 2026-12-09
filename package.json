@@ -11,7 +11,9 @@
     "test": "jest",
     "validate-content": "node scripts/validate-content.ts",
     "format": "prettier --write .",
-    "export:web": "expo export --platform web"
+    "export:web": "npm run setup:web && expo export --platform web",
+    "setup:web": "setup-skia-web public",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@expo-google-fonts/instrument-sans": "^0.4.2",

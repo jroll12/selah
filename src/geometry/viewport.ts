@@ -50,8 +50,14 @@ export function clampViewport(v: Viewport, canvas: Size, puzzle: Size): Viewport
   if (scale <= 0) return { zoom, cx: puzzle.width / 2, cy: puzzle.height / 2 };
   const halfW = canvas.width / (2 * scale);
   const halfH = canvas.height / (2 * scale);
-  const cx = halfW * 2 >= puzzle.width ? puzzle.width / 2 : Math.min(puzzle.width - halfW, Math.max(halfW, v.cx));
-  const cy = halfH * 2 >= puzzle.height ? puzzle.height / 2 : Math.min(puzzle.height - halfH, Math.max(halfH, v.cy));
+  const cx =
+    halfW * 2 >= puzzle.width
+      ? puzzle.width / 2
+      : Math.min(puzzle.width - halfW, Math.max(halfW, v.cx));
+  const cy =
+    halfH * 2 >= puzzle.height
+      ? puzzle.height / 2
+      : Math.min(puzzle.height - halfH, Math.max(halfH, v.cy));
   return { zoom, cx, cy };
 }
 
@@ -100,11 +106,21 @@ export function zoomAround(
 export function panBy(v: Viewport, dx: number, dy: number, canvas: Size, puzzle: Size): Viewport {
   'worklet';
   const scale = fitScale(canvas, puzzle) * v.zoom;
-  return clampViewport({ zoom: v.zoom, cx: v.cx - dx / scale, cy: v.cy - dy / scale }, canvas, puzzle);
+  return clampViewport(
+    { zoom: v.zoom, cx: v.cx - dx / scale, cy: v.cy - dy / scale },
+    canvas,
+    puzzle,
+  );
 }
 
 /** Double tap toggles between fit and 3x at the tap point. */
-export function doubleTapTarget(v: Viewport, sx: number, sy: number, canvas: Size, puzzle: Size): Viewport {
+export function doubleTapTarget(
+  v: Viewport,
+  sx: number,
+  sy: number,
+  canvas: Size,
+  puzzle: Size,
+): Viewport {
   'worklet';
   if (v.zoom > 1.01) return fitViewport(puzzle);
   return zoomAround(v, ZOOM.doubleTap, sx, sy, canvas, puzzle);

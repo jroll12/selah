@@ -24,7 +24,12 @@ export function hasAnyReflection(r: Reflection): boolean {
 }
 
 /** Text shared from the preview. Always starts with the passage reference. */
-export function buildShareText(reference: string, translation: string, r: Reflection, include: ShareInclude): string {
+export function buildShareText(
+  reference: string,
+  translation: string,
+  r: Reflection,
+  include: ShareInclude,
+): string {
   const blocks: string[] = [`${reference} (${translation})`];
   if (include.observe && hasText(r.observe)) blocks.push(`Observe\n${r.observe.trim()}`);
   if (include.apply && hasText(r.apply)) blocks.push(`Apply\n${r.apply.trim()}`);
