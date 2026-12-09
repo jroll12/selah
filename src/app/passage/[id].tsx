@@ -7,15 +7,20 @@ import {
   StyleSheet,
   View,
   type AccessibilityActionEvent,
+  type LayoutChangeEvent,
 } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { loadPassage, type LoadedPassage } from '@/content/load';
 import { getPassageData } from '@/content/registry';
+import { CompletionModal } from '@/features/completion/CompletionModal';
+import { ShareModal } from '@/features/completion/ShareModal';
 import { DevMenu } from '@/features/dev/DevMenu';
 import { DEV_MENU_ENABLED } from '@/features/dev/flags';
 import { FrameMeter } from '@/features/dev/FrameMeter';
 import { PaletteStrip } from '@/features/coloring/PaletteStrip';
 import { PuzzleCanvas, type PuzzleCanvasHandle } from '@/features/coloring/PuzzleCanvas';
+import { PassageSheet } from '@/features/sheet/PassageSheet';
 import {
   filledAnnouncement,
   FIRST_RUN_STATUS,
@@ -26,6 +31,7 @@ import { pickHintRegion } from '@/game/hint';
 import { percentFilled } from '@/game/progress';
 import { resolveTap } from '@/geometry/hitTest';
 import type { Viewport } from '@/geometry/viewport';
+import { artInset, PlayLayoutContext, type PlayLayout } from '@/render/layout';
 import { useProgress } from '@/store/progress';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
@@ -75,6 +81,23 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
   const [devOpen, setDevOpen] = useState(false);
   const [meterOn, setMeterOn] = useState(false);
 
+  // Push-up layout: the sheet writes sheetHeight, this screen writes chromeBottom.
+  const sheetHeight = useSharedValue(0);
+  const chromeBottom = useSharedValue(0);
+  const playLayout = useMemo<PlayLayout>(
+    () => ({ sheetHeight, chromeBottom }),
+    [sheetHeight, chromeBottom],
+  );
+  const artStyle = useAnimatedStyle(() => ({
+    marginBottom: artInset(sheetHeight.get(), chromeBottom.get()),
+  }));
+  const onChromeLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      chromeBottom.set(e.nativeEvent.layout.height);
+    },
+    [chromeBottom],
+  );
+
   const selected = progress?.selected ?? null;
   const complete = derived ? derived.filledCount === lp.geometry.count : false;
   const pct = derived ? percentFilled(derived.filledCount, lp.geometry.count) : 0;
@@ -85,8 +108,16 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
       if (!result.changed) return result;
       haptic();
       useSettings.getState().markFilledOnce();
-      useSession.getState().setCoach(null);
-      // M2: result.unlockedSet opens the verse sheet; result.completed starts the replay.
+      const session = useSession.getState();
+      session.setCoach(null);
+      if (result.completed) {
+        // M2a adds the zoom to fit and the replay before the modal.
+        session.hideSheet();
+        session.setModal('complete');
+      } else if (result.unlockedSet !== null) {
+        haptic();
+        session.openSheet('latest', result.unlockedSet, true);
+      }
       return result;
     },
     [lp],
@@ -167,90 +198,115 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
   );
 
   return (
-    <View style={[styles.page, { backgroundColor: colors.bg, paddingTop: insets.top + 4 }]}>
-      <View style={styles.header}>
-        <IconButton accessibilityLabel="Back to Library" onPress={() => router.back()}>
-          <Icon name="back" color={colors.text} />
-        </IconButton>
-        <View style={styles.titleBox}>
-          <Txt variant="heading" numberOfLines={1} accessibilityRole="header">
-            {lp.passage.title}
-          </Txt>
-          <Txt variant="small" color="muted" accessibilityLabel={`${pct} percent colored`}>
-            {pct}%
-          </Txt>
-        </View>
-        {DEV_MENU_ENABLED ? (
-          <IconButton accessibilityLabel="Open dev menu" onPress={() => setDevOpen(true)}>
-            <Txt variant="small" color="muted">
-              Dev
-            </Txt>
+    <PlayLayoutContext.Provider value={playLayout}>
+      <View style={[styles.page, { backgroundColor: colors.bg, paddingTop: insets.top + 4 }]}>
+        <View style={styles.header}>
+          <IconButton accessibilityLabel="Back to Library" onPress={() => router.back()}>
+            <Icon name="back" color={colors.text} />
           </IconButton>
-        ) : (
-          <View style={styles.spacer} />
+          <View style={styles.titleBox}>
+            <Txt variant="heading" numberOfLines={1} accessibilityRole="header">
+              {lp.passage.title}
+            </Txt>
+            <Txt variant="small" color="muted" accessibilityLabel={`${pct} percent colored`}>
+              {pct}%
+            </Txt>
+          </View>
+          {complete && (
+            <IconButton
+              accessibilityLabel="Open completed drawing"
+              onPress={() => useSession.getState().setModal('complete')}
+            >
+              <Icon name="download" color={colors.text} />
+            </IconButton>
+          )}
+          {DEV_MENU_ENABLED ? (
+            <IconButton accessibilityLabel="Open dev menu" onPress={() => setDevOpen(true)}>
+              <Txt variant="small" color="muted">
+                Dev
+              </Txt>
+            </IconButton>
+          ) : (
+            <View style={styles.spacer} />
+          )}
+        </View>
+
+        <Animated.View
+          style={[styles.artCard, artStyle]}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={summary}
+          accessibilityActions={complete ? [] : [{ name: 'fillNext', label: 'Fill next area' }]}
+          onAccessibilityAction={onAccessibilityAction}
+        >
+          <PuzzleCanvas
+            ref={canvas}
+            lp={lp}
+            filled={derived.filled}
+            selected={complete ? null : selected}
+            showMatching={showMatching}
+            initialViewport={progress.viewport}
+            onTapPuzzle={onTapPuzzle}
+            onDoubleTap={onDoubleTap}
+            onViewportSettled={onViewportSettled}
+          />
+          {meterOn && <FrameMeter />}
+        </Animated.View>
+
+        <View onLayout={onChromeLayout} style={{ paddingBottom: insets.bottom + 8 }}>
+          {/* Space is always reserved so the art never shifts when the status line comes or goes. */}
+          <View style={styles.statusBox}>
+            <Txt
+              variant="small"
+              color="muted"
+              style={styles.status}
+              accessibilityLiveRegion="polite"
+            >
+              {status ?? ''}
+            </Txt>
+          </View>
+          <PaletteStrip
+            lp={lp}
+            remaining={derived.remaining}
+            selected={complete ? null : selected}
+            onSelect={onSelect}
+          />
+        </View>
+
+        <PassageSheet lp={lp} filledCount={derived.filledCount} complete={complete} />
+        <CompletionModal
+          lp={lp}
+          order={progress.order}
+          onWatchReplay={() => {
+            // M2a replaces this with the canvas replay, then reopens the modal.
+            useSession.getState().setModal('none');
+          }}
+        />
+        <ShareModal lp={lp} />
+
+        {DEV_MENU_ENABLED && (
+          <DevMenu
+            visible={devOpen}
+            meterOn={meterOn}
+            onClose={() => setDevOpen(false)}
+            onToggleMeter={() => setMeterOn((m) => !m)}
+            onFillAllButFive={() => {
+              useProgress.getState().devFillAllBut(lp, 5);
+              setDevOpen(false);
+            }}
+            onReset={() => {
+              useProgress.getState().devReset(lp);
+              canvas.current?.animateTo({
+                zoom: 1,
+                cx: lp.geometry.width / 2,
+                cy: lp.geometry.height / 2,
+              });
+              setDevOpen(false);
+            }}
+          />
         )}
       </View>
-
-      <View
-        style={[styles.artCard]}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={summary}
-        accessibilityActions={complete ? [] : [{ name: 'fillNext', label: 'Fill next area' }]}
-        onAccessibilityAction={onAccessibilityAction}
-      >
-        <PuzzleCanvas
-          ref={canvas}
-          lp={lp}
-          filled={derived.filled}
-          selected={complete ? null : selected}
-          showMatching={showMatching}
-          initialViewport={progress.viewport}
-          onTapPuzzle={onTapPuzzle}
-          onDoubleTap={onDoubleTap}
-          onViewportSettled={onViewportSettled}
-        />
-        {meterOn && <FrameMeter />}
-      </View>
-
-      {/* Space is always reserved so the art never shifts when the status line comes or goes. */}
-      <View style={styles.statusBox}>
-        <Txt variant="small" color="muted" style={styles.status} accessibilityLiveRegion="polite">
-          {status ?? ''}
-        </Txt>
-      </View>
-
-      <View style={{ paddingBottom: insets.bottom + 8 }}>
-        <PaletteStrip
-          lp={lp}
-          remaining={derived.remaining}
-          selected={complete ? null : selected}
-          onSelect={onSelect}
-        />
-      </View>
-
-      {DEV_MENU_ENABLED && (
-        <DevMenu
-          visible={devOpen}
-          meterOn={meterOn}
-          onClose={() => setDevOpen(false)}
-          onToggleMeter={() => setMeterOn((m) => !m)}
-          onFillAllButFive={() => {
-            useProgress.getState().devFillAllBut(lp, 5);
-            setDevOpen(false);
-          }}
-          onReset={() => {
-            useProgress.getState().devReset(lp);
-            canvas.current?.animateTo({
-              zoom: 1,
-              cx: lp.geometry.width / 2,
-              cy: lp.geometry.height / 2,
-            });
-            setDevOpen(false);
-          }}
-        />
-      )}
-    </View>
+    </PlayLayoutContext.Provider>
   );
 }
 
