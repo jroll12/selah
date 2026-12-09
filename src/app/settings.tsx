@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings, type ThemePreference } from '@/store/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radii } from '@/theme/tokens';
+import { goBack } from '@/ui/goBack';
 import { Icon } from '@/ui/Icon';
 import { IconButton } from '@/ui/IconButton';
 import { Txt } from '@/ui/Txt';
@@ -25,7 +25,7 @@ export default function Settings() {
   return (
     <View style={[styles.page, { backgroundColor: colors.bg, paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
-        <IconButton accessibilityLabel="Back" onPress={() => router.back()}>
+        <IconButton accessibilityLabel="Back" onPress={goBack}>
           <Icon name="back" color={colors.text} />
         </IconButton>
         <Txt variant="heading" accessibilityRole="header">

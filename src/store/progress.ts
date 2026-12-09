@@ -92,7 +92,13 @@ export const useProgress = create<ProgressState>()(
       ensure(lp) {
         const id = lp.passage.id;
         const existing = get().byPassage[id];
-        const progress = existing && existing.contentKey === lp.key ? existing : emptyProgress(lp);
+        // New art resets the fills, but the user's own Reflect writing is kept.
+        const progress =
+          existing && existing.contentKey === lp.key
+            ? existing
+            : existing
+              ? { ...emptyProgress(lp), reflection: existing.reflection }
+              : emptyProgress(lp);
         const derived = get().derived[id];
         if (progress === existing && derived) return;
         set((s) => ({

@@ -1,5 +1,5 @@
 import { useCallback, type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -87,6 +87,18 @@ export function PassageSheet({ lp, filledCount, complete }: PassageSheetProps) {
   const tab = effectiveTab(storedTab, complete);
   const unread = hasUnread(seenSetIndex, unlockedCount);
 
+  // Snapshot what was seen when the sheet opened, so the "New" badge survives markSetsSeen.
+  // Also remember whether the user has hidden the sheet once: the swipe hint stops after that.
+  const [openSnap, setOpenSnap] = useState({ open: sheetOpen, seen: seenSetIndex, hidOnce: false });
+  if (openSnap.open !== sheetOpen) {
+    setOpenSnap({
+      open: sheetOpen,
+      seen: seenSetIndex,
+      hidOnce: openSnap.hidOnce || !sheetOpen,
+    });
+  }
+  const showSwipeHint = !openSnap.hidOnce && !complete && tab !== 'reflect';
+
   // Height of the visible sheet. Large text gets the tall sheet so content has room.
   const tall = isTallTab(tab, complete) || fontScale > 1.5;
   const target = sheetHeightFor(windowHeight, insets.top + HEADER_ALLOWANCE, tall);
@@ -143,6 +155,16 @@ export function PassageSheet({ lp, filledCount, complete }: PassageSheetProps) {
   }));
 
   const hide = useCallback(() => useSession.getState().hideSheet(), []);
+
+  // Android back closes the sheet before it leaves the drawing.
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      useSession.getState().hideSheet();
+      return true;
+    });
+    return () => sub.remove();
+  }, [sheetOpen]);
 
   // Sets count as seen once the sheet shows them.
   const shownIndex = shownSetIndex(tab, page, unlockedCount, sets.length);
@@ -251,16 +273,23 @@ export function PassageSheet({ lp, filledCount, complete }: PassageSheetProps) {
                 lp={lp}
                 filledCount={filledCount}
                 unlockedCount={unlockedCount}
-                seenSetIndex={seenSetIndex}
+                seenSetIndex={openSnap.seen}
                 page={page}
                 onPage={(p) => useSession.getState().setPage(p)}
               />
             )}
-            {tab === 'passage' && <PassageTab lp={lp} unlockedCount={unlockedCount} />}
+            {tab === 'passage' && (
+              <PassageTab lp={lp} filledCount={filledCount} unlockedCount={unlockedCount} />
+            )}
             {tab === 'reflect' && <ReflectTab passageId={id} />}
           </ScrollView>
 
           <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+            {showSwipeHint && (
+              <Txt variant="small" color="muted" style={styles.swipeHint}>
+                Swipe down or tap the arrow to keep coloring
+              </Txt>
+            )}
             <Button label={action.label} onPress={onPrimary} />
           </View>
         </Animated.View>
@@ -295,4 +324,5 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   bodyContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
   footer: { paddingHorizontal: 20, paddingTop: 8 },
+  swipeHint: { textAlign: 'center', marginBottom: 8 },
 });

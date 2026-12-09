@@ -148,13 +148,13 @@ describe('buildSections', () => {
     expect(s.completed).toEqual([b]);
   });
 
-  it('hides the hero when every passage is completed', () => {
-    const s = buildSections([
-      fake('a', [], { completed: true }),
-      fake('b', [], { completed: true }),
-    ]);
-    expect(s.hero).toBeNull();
-    expect(s.completed).toHaveLength(2);
+  it('shows the first passage as the hero, with View, when every passage is completed', () => {
+    const a = fake('a', [], { completed: true });
+    const b = fake('b', [], { completed: true });
+    const s = buildSections([a, b]);
+    expect(s.hero).toBe(a);
+    expect(heroCta(s.hero!.item)).toBe('View');
+    expect(s.completed).toEqual([a, b]);
   });
 
   it('handles no passages', () => {

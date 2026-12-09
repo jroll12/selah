@@ -16,6 +16,9 @@ import { Txt } from '@/ui/Txt';
 import { printArt, saveArt } from './exportArt';
 import { SAVE_COPY } from './exportSpec';
 
+/** Long enough for the modal's fade out (about 300ms on web) to finish. */
+const MODAL_CLOSE_MS = 350;
+
 /**
  * Visible when useSession().modal === 'complete'.
  * Shows the finished art, "<title> complete", the translation name, a "Watch replay" text
@@ -45,7 +48,9 @@ export function CompletionModal({ lp, order, onWatchReplay }: CompletionModalPro
     const session = useSession.getState();
     session.setModal('none');
     useProgress.getState().markCompletionSeen(id);
-    session.openSheet('passage');
+    // Open the sheet after the modal has closed: closing hands focus back to the trigger,
+    // and the sheet's heading must take focus after that, not before.
+    setTimeout(() => useSession.getState().openSheet('passage'), MODAL_CLOSE_MS);
   }, [id]);
 
   return (

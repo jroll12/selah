@@ -1,12 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import type { LoadedPassage } from '@/content/load';
 import { clampPage, stepText } from '@/game/sheet';
-import { lockedSetText, regionsUntilUnlock } from '@/game/unlock';
+import { regionsUntilUnlock } from '@/game/unlock';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radii } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { IconButton } from '@/ui/IconButton';
 import { Txt } from '@/ui/Txt';
+import { LockedSet } from './LockedSet';
 import { VerseText } from './VerseText';
 
 export interface LatestTabProps {
@@ -74,19 +75,7 @@ export function LatestTab({
       {unlocked && set ? (
         <VerseText verses={set.verses} />
       ) : (
-        <View>
-          <View accessible={false} importantForAccessibility="no-hide-descendants">
-            {[1, 0.9, 0.55].map((w) => (
-              <View
-                key={w}
-                style={[styles.bar, { width: `${w * 100}%`, backgroundColor: colors.line }]}
-              />
-            ))}
-          </View>
-          <Txt variant="body" color="muted" style={styles.lockedText}>
-            {lockedSetText(regionsUntilUnlock(sets, index, filledCount, lp.geometry.count))}
-          </Txt>
-        </View>
+        <LockedSet remaining={regionsUntilUnlock(sets, index, filledCount, lp.geometry.count)} />
       )}
     </View>
   );
@@ -105,6 +94,4 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radii.pill },
   dim: { opacity: 0.35 },
   flip: { transform: [{ scaleX: -1 }] },
-  bar: { height: 12, borderRadius: 6, marginTop: 12 },
-  lockedText: { marginTop: 16 },
 });

@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useSkiaReady } from '@/render/skiaReady';
 import { useHydrated } from '@/store/hydration';
@@ -14,6 +15,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function ThemedStack() {
   const { name, colors } = useTheme();
+  const reduceMotion = useReducedMotion();
   return (
     <>
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
@@ -21,7 +23,7 @@ function ThemedStack() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.bg },
-          animation: 'fade',
+          animation: reduceMotion ? 'none' : 'fade',
         }}
       />
     </>

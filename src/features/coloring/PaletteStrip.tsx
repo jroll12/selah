@@ -40,7 +40,7 @@ export interface PaletteStripProps {
 
 /**
  * Colors that still have unfilled regions, in number order, each with a thin progress ring.
- * The selected swatch is larger, ringed in the primary color and kept scrolled into view.
+ * The selected swatch is larger, with a full accent ring under its progress, and kept in view.
  * A color that just finished shows a check, then collapses out of the strip.
  */
 export function PaletteStrip({ lp, remaining, selected, onSelect }: PaletteStripProps) {
@@ -134,7 +134,8 @@ export function PaletteStrip({ lp, remaining, selected, onSelect }: PaletteStrip
                   stroke={RING_STROKE}
                   progress={total > 0 ? (total - left) / total : 0}
                   color={on ? colors.primary : colors.muted}
-                  track={colors.line}
+                  // The selected swatch gets a full accent ring, visible even at 0 progress.
+                  track={on ? colors.accent : colors.line}
                 />
               </View>
               <View

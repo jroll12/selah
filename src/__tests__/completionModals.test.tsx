@@ -70,15 +70,25 @@ describe('CompletionModal', () => {
     expect(useProgress.getState().byPassage[id]!.completionSeen).toBe(true);
   });
 
-  it('Read the passage closes the modal and opens the Passage tab', async () => {
-    useSession.getState().setModal('complete');
-    await render(<CompletionModal lp={lp} order={order} onWatchReplay={() => {}} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Read the passage' }));
-    const s = useSession.getState();
-    expect(s.modal).toBe('none');
-    expect(s.sheetOpen).toBe(true);
-    expect(s.tab).toBe('passage');
-    expect(useProgress.getState().byPassage[id]!.completionSeen).toBe(true);
+  it('Read the passage closes the modal, then opens the Passage tab once it has faded', async () => {
+    jest.useFakeTimers();
+    try {
+      useSession.getState().setModal('complete');
+      await render(<CompletionModal lp={lp} order={order} onWatchReplay={() => {}} />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Read the passage' }));
+      expect(useSession.getState().modal).toBe('none');
+      expect(useProgress.getState().byPassage[id]!.completionSeen).toBe(true);
+      // The sheet waits for the modal to close, so its heading takes focus last.
+      expect(useSession.getState().sheetOpen).toBe(false);
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+      const s = useSession.getState();
+      expect(s.sheetOpen).toBe(true);
+      expect(s.tab).toBe('passage');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('Watch replay calls the handler', async () => {

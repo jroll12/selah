@@ -28,7 +28,7 @@ function ProgressBar({ percent, label }: { percent: number; label: string }) {
   );
 }
 
-/** "Today's drawing": the first passage not yet completed. The whole card is one button. */
+/** "Today's drawing": the first passage not yet completed (or the first, once all are done). */
 export function HeroCard({
   entry,
   width,

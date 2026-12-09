@@ -58,7 +58,10 @@ export function summarizePassage(
 }
 
 export interface LibrarySections {
-  /** First passage (registry order) that is not completed, or null when all are done. */
+  /**
+   * First passage (registry order) that is not completed. When every passage is done, the
+   * first one, so the card can offer "View". Null only when there are no passages.
+   */
   hero: LibraryEntry | null;
   popular: LibraryEntry[];
   newest: LibraryEntry[];
@@ -71,7 +74,7 @@ export interface LibrarySections {
  * Empty rows are left empty; the screen hides them.
  */
 export function buildSections(entries: readonly LibraryEntry[]): LibrarySections {
-  const hero = entries.find((e) => !e.item.completed) ?? null;
+  const hero = entries.find((e) => !e.item.completed) ?? entries[0] ?? null;
   const open = (e: LibraryEntry) => e !== hero && !e.item.completed;
   return {
     hero,

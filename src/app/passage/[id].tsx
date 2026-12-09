@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -37,7 +37,7 @@ import {
 } from '@/game/copy';
 import { HINT_MS, hintZoom, pickHintRegion } from '@/game/hint';
 import { percentFilled } from '@/game/progress';
-import { resolveTap } from '@/geometry/hitTest';
+import { resolveTap, topmostRegionAt } from '@/geometry/hitTest';
 import { fitViewport, type Viewport } from '@/geometry/viewport';
 import { filledFromOrder } from '@/render/basePicture';
 import { artInset, PlayLayoutContext, type PlayLayout } from '@/render/layout';
@@ -48,6 +48,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { art, radii } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { IconButton } from '@/ui/IconButton';
+import { goBack } from '@/ui/goBack';
+import { StatusLine } from '@/ui/StatusLine';
 import { Txt } from '@/ui/Txt';
 
 export default function PassageRoute() {
@@ -136,6 +138,8 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
     else startReplay();
   }, [fit, reduceMotion, startReplay]);
   const replaying = replay.shown !== null;
+  // Set before the zoom to fit, so controls lock for the whole completion sequence.
+  const replayPending = useSession((s) => s.replaying);
   const order = progress?.order;
   const replayFilled = useMemo(
     () => (replay.shown === null || !order ? null : filledFromOrder(g.count, order, replay.shown)),
@@ -161,13 +165,23 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
     [lp, playCompletion],
   );
 
+  // Regions the last tap touched: the one it acted on and the one under the finger.
+  const lastTapRegions = useRef<readonly number[]>([]);
   const onTapPuzzle = useCallback(
-    (x: number, y: number, scale: number) => {
+    (x: number, y: number, scale: number, maybeDouble: boolean): 'double' | void => {
       const state = useProgress.getState();
       const p = state.byPassage[id];
       const d = state.derived[id];
       if (!p || !d) return;
+      // A quick second tap is a double tap only on the same area. On a neighbor it is a fill,
+      // so fast coloring of adjacent areas never zooms by accident.
+      const top = topmostRegionAt(lp.geometry, x, y);
+      if (maybeDouble && lastTapRegions.current.includes(top)) {
+        lastTapRegions.current = [];
+        return 'double';
+      }
       const res = resolveTap(lp.geometry, d.filled, p.selected, x, y, scale);
+      lastTapRegions.current = res.kind === 'none' ? [top] : [top, res.region];
       if (res.kind === 'fill') {
         lastSwitch.current = null;
         fillRegion(res.region);
@@ -259,7 +273,8 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
   if (!progress || !derived) return null;
 
   const zoomedIn = progress.viewport.zoom > 1.01;
-  const status = replaying ? REPLAY_STATUS : !hasFilledOnce ? FIRST_RUN_STATUS : coach;
+  // A wrong-color message explains a color switch, so it wins over the first-run line.
+  const status = replaying ? REPLAY_STATUS : (coach ?? (!hasFilledOnce ? FIRST_RUN_STATUS : null));
   const remainingSelected = selected !== null ? (derived.remaining[selected] ?? 0) : 0;
   const summary = puzzleSummary(
     lp.passage.title,
@@ -273,7 +288,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
       <View style={[styles.page, { backgroundColor: colors.bg, paddingTop: insets.top + 4 }]}>
         <View style={styles.header}>
           <View style={styles.side}>
-            <IconButton accessibilityLabel="Back to Library" onPress={() => router.back()}>
+            <IconButton accessibilityLabel="Back to Library" onPress={goBack}>
               <Icon name="back" color={colors.text} />
             </IconButton>
           </View>
@@ -289,7 +304,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
             {complete ? (
               <IconButton
                 accessibilityLabel="Open completed drawing"
-                disabled={replaying}
+                disabled={replayPending}
                 onPress={() => useSession.getState().setModal('complete')}
               >
                 <Icon name="download" color={colors.text} />
@@ -360,14 +375,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
         <View onLayout={onChromeLayout} style={{ paddingBottom: insets.bottom + 8 }}>
           {/* Space is always reserved so the art never shifts when the status line comes or goes. */}
           <View style={styles.statusBox}>
-            <Txt
-              variant="small"
-              color="muted"
-              style={styles.status}
-              accessibilityLiveRegion="polite"
-            >
-              {status ?? ''}
-            </Txt>
+            <StatusLine message={status ?? ''} />
           </View>
           <PaletteStrip
             lp={lp}
@@ -423,5 +431,4 @@ const styles = StyleSheet.create({
   fitButton: { position: 'absolute', top: 8, right: 8 },
   fitInner: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
   statusBox: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 20 },
-  status: { textAlign: 'center' },
 });

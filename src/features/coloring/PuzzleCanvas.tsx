@@ -68,7 +68,11 @@ export interface PuzzleCanvasProps {
   /** Viewport restored from storage. Read once on mount. */
   initialViewport: Viewport;
   /** A single tap at puzzle point (x, y); scale is points per puzzle unit. */
-  onTapPuzzle(x: number, y: number, scale: number): void;
+  /**
+   * A tap in puzzle units. `maybeDouble` is true when it follows the last tap closely in time
+   * and place; return 'double' to treat it as the second half of a double tap (zoom, no fill).
+   */
+  onTapPuzzle(x: number, y: number, scale: number, maybeDouble: boolean): 'double' | void;
   /** Second tap of a double tap (after zoom toggles). */
   onDoubleTap?(): void;
   /** Called when a gesture or animation settles. Persist it here. */
@@ -287,7 +291,12 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
   const handleTap = useCallback(
     (x: number, y: number) => {
       const stamp = { t: Date.now(), x, y };
-      if (isSecondTap(lastTap.current, stamp)) {
+      const maybeDouble = isSecondTap(lastTap.current, stamp);
+      const s = fitScale(size.value, puzzle) * zoom.value;
+      if (s <= 0) return;
+      const tx = size.value.width / 2 - cx.value * s;
+      const ty = size.value.height / 2 - cy.value * s;
+      if (onTapPuzzle((x - tx) / s, (y - ty) / s, s, maybeDouble) === 'double') {
         lastTap.current = null;
         const current = { zoom: zoom.value, cx: cx.value, cy: cy.value };
         animateTo(doubleTapTarget(current, x, y, size.value, puzzle));
@@ -295,11 +304,6 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
         return;
       }
       lastTap.current = stamp;
-      const s = fitScale(size.value, puzzle) * zoom.value;
-      if (s <= 0) return;
-      const tx = size.value.width / 2 - cx.value * s;
-      const ty = size.value.height / 2 - cy.value * s;
-      onTapPuzzle((x - tx) / s, (y - ty) / s, s);
     },
     [animateTo, cx, cy, onDoubleTap, onTapPuzzle, puzzle, size, zoom],
   );

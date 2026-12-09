@@ -49,6 +49,15 @@ describe('progress store', () => {
     expect(p.completedAt).not.toBeNull();
   });
 
+  it('resets fills but keeps the reflection when the passage art changes', () => {
+    useProgress.getState().fill(lp, 7);
+    useProgress.getState().setReflection(id, { observe: 'He leads me' });
+    useProgress.getState().ensure({ ...lp, key: `${lp.key}-new-art` });
+    const p = useProgress.getState().byPassage[id]!;
+    expect(p.order).toEqual([]);
+    expect(p.reflection.observe).toBe('He leads me');
+  });
+
   it('ignores a second fill of the same region', () => {
     useProgress.getState().fill(lp, 7);
     const r = useProgress.getState().fill(lp, 7);

@@ -143,6 +143,14 @@ describe('PassageSheet', () => {
     expect(screen.getByText(/Second verse/)).toBeTruthy();
     expect(screen.queryByText(/Third verse/)).toBeNull();
     expect(screen.queryByText(/Set \d/)).toBeNull();
+    // The locked third set shows how many areas are left to unlock it.
+    expect(screen.getByText(/more areas? to unlock/)).toBeTruthy();
+  });
+
+  it('keeps the New badge on Latest after the sheet opens and marks the set seen', async () => {
+    await setup(1);
+    await act(async () => useSession.getState().openSheet('latest', 0, true));
+    expect(screen.getByText('New')).toBeTruthy();
   });
 
   it('disables Reflect with a text note until complete', async () => {
