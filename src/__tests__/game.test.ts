@@ -20,18 +20,18 @@ const psalm = readPsalm23();
 const g = buildGeometry(psalm);
 
 describe('unlock thresholds on Psalm 23 (371 regions)', () => {
-  it('unlocks sets at 112, 242 and 371 fills', () => {
-    expect(psalm.sets.map((s) => fillsToUnlock(s, 371))).toEqual([112, 242, 371]);
-    expect(unlockedSetCount(psalm.sets, 111, 371)).toBe(0);
-    expect(unlockedSetCount(psalm.sets, 112, 371)).toBe(1);
-    expect(unlockedSetCount(psalm.sets, 241, 371)).toBe(1);
-    expect(unlockedSetCount(psalm.sets, 242, 371)).toBe(2);
-    expect(unlockedSetCount(psalm.sets, 370, 371)).toBe(2);
-    expect(unlockedSetCount(psalm.sets, 371, 371)).toBe(3);
+  it('unlocks six one-verse sets at 45, 104, 171, 238, 305 and 371 fills', () => {
+    expect(psalm.sets.map((s) => fillsToUnlock(s, 371))).toEqual([45, 104, 171, 238, 305, 371]);
+    expect(unlockedSetCount(psalm.sets, 44, 371)).toBe(0);
+    expect(unlockedSetCount(psalm.sets, 45, 371)).toBe(1);
+    expect(unlockedSetCount(psalm.sets, 103, 371)).toBe(1);
+    expect(unlockedSetCount(psalm.sets, 104, 371)).toBe(2);
+    expect(unlockedSetCount(psalm.sets, 370, 371)).toBe(5);
+    expect(unlockedSetCount(psalm.sets, 371, 371)).toBe(6);
   });
 
   it('counts regions left to unlock', () => {
-    expect(regionsUntilUnlock(psalm.sets, 1, 200, 371)).toBe(42);
+    expect(regionsUntilUnlock(psalm.sets, 3, 200, 371)).toBe(38);
     expect(regionsUntilUnlock(psalm.sets, 0, 200, 371)).toBe(0);
     expect(lockedSetText(1)).toBe('Color 1 more area to unlock');
     expect(lockedSetText(42)).toBe('Color 42 more areas to unlock');
