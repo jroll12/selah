@@ -116,7 +116,8 @@ function ShareCard({ lp, onClose }: { lp: LoadedPassage; onClose(): void }) {
                 key={key}
                 accessibilityRole="switch"
                 accessibilityLabel={enabled ? label : `${label}, ${SHARE_COPY.emptySection}`}
-                accessibilityState={{ checked, disabled: !enabled }}
+                aria-checked={checked}
+                aria-disabled={!enabled}
                 disabled={!enabled}
                 onPress={() => setInclude((cur) => toggleInclude(cur, reflection, key))}
                 style={[

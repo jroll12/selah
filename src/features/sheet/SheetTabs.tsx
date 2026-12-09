@@ -36,7 +36,8 @@ export function SheetTabs({ tab, complete, onSelect }: SheetTabsProps) {
               key={t.key}
               accessibilityRole="tab"
               accessibilityLabel={disabled ? 'Reflect, unlocks when you finish' : t.label}
-              accessibilityState={{ selected, disabled }}
+              aria-selected={selected}
+              aria-disabled={disabled}
               disabled={disabled}
               onPress={() => onSelect(t.key)}
               style={[

@@ -122,7 +122,8 @@ export function PaletteStrip({ lp, remaining, selected, onSelect }: PaletteStrip
             <Pressable
               accessibilityRole="tab"
               accessibilityLabel={label}
-              accessibilityState={{ selected: on, disabled: done }}
+              aria-selected={on}
+              aria-disabled={done}
               disabled={done}
               onPress={() => onSelect(n)}
               style={[styles.hit, { width: ringSize, height: ringSize }]}

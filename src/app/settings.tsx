@@ -46,7 +46,7 @@ export default function Settings() {
             <Pressable
               key={t.value}
               accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
+              aria-checked={on}
               accessibilityLabel={t.label}
               onPress={() => setTheme(t.value)}
               style={styles.row}

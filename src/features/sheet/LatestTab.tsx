@@ -41,7 +41,7 @@ export function LatestTab({
       <View style={styles.stepper}>
         <IconButton
           accessibilityLabel="Previous set"
-          accessibilityState={{ disabled: atStart }}
+          aria-disabled={atStart}
           disabled={atStart}
           onPress={() => onPage(index - 1)}
           style={atStart ? styles.dim : undefined}
@@ -62,7 +62,7 @@ export function LatestTab({
         </View>
         <IconButton
           accessibilityLabel="Next set"
-          accessibilityState={{ disabled: atEnd }}
+          aria-disabled={atEnd}
           disabled={atEnd}
           onPress={() => onPage(index + 1)}
           style={atEnd ? { ...styles.dim, ...styles.flip } : styles.flip}

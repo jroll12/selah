@@ -130,7 +130,7 @@ function OptionalField({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={open ? `Hide ${title} line` : `Add a line to ${title}`}
-          accessibilityState={{ expanded: open }}
+          aria-expanded={open}
           onPress={onToggle}
           style={styles.toggle}
         >
