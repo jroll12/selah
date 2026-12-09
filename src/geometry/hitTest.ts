@@ -1,4 +1,4 @@
-import { bboxDistSq, regionContains, regionDistance, type PassageGeometry } from './build';
+import { bboxDistSq, regionContains, regionDistance, type PassageGeometry } from './build.ts';
 
 /** Forgiving-tap rules, in screen points. */
 const TAP = {

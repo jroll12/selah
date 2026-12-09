@@ -1,4 +1,5 @@
 import { buildGeometry, regionContains } from '../geometry/build.ts';
+import { topmostRegionAt } from '../geometry/hitTest.ts';
 import { parsePathRings } from '../geometry/polygon.ts';
 import type { PassageV2 } from './schema.ts';
 
@@ -78,7 +79,18 @@ export function validatePassage(input: unknown): string[] {
     const g = buildGeometry(p as PassageV2);
     regions.forEach((r, i) => {
       const [x, y] = r.label;
-      if (!regionContains(g, i, x, y)) errors.push(`region ${r.id} label (${x}, ${y}) is not inside its region`);
+      if (!regionContains(g, i, x, y)) {
+        errors.push(`region ${r.id} label (${x}, ${y}) is not inside its region`);
+        return;
+      }
+      // Taps go to the topmost region (later in the list). A label under another region can
+      // never be tapped, so an island must be listed after the area that surrounds it.
+      const top = topmostRegionAt(g, x, y);
+      if (top !== i) {
+        errors.push(
+          `region ${r.id} label (${x}, ${y}) is covered by region ${regions[top]!.id}, which is listed after it. List the inner region after the one around it`,
+        );
+      }
     });
   }
 

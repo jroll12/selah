@@ -51,6 +51,18 @@ describe('content validator', () => {
     failsWith(p, new RegExp(`palette color ${n} is not used`));
   });
 
+  it('fails when a region is listed before the region that covers its label', () => {
+    // Put region 5 (color 54 in Psalm 23) back after the island it surrounds, in the wrong order.
+    const p = base();
+    const r = p.regions;
+    const island = r.findIndex((x) => x.id === 'r0');
+    const outer = r.findIndex((x) => x.id === 'r5');
+    expect(island).toBeGreaterThan(outer); // the shipped content has them in the right order
+    const [moved] = r.splice(island, 1);
+    r.splice(0, 0, moved!);
+    failsWith(p, /region r0 label .* is covered by region r5, which is listed after it/);
+  });
+
   it('fails when a label is outside its region', () => {
     const p = base();
     p.regions[5]!.label = [-10, -10];
