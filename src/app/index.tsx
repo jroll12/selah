@@ -1,23 +1,25 @@
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { loadPassage } from '@/content/load';
-import { passages } from '@/content/registry';
-import { deriveProgress, percentFilled } from '@/game/progress';
-import { Thumbnail } from '@/features/library/Thumbnail';
-import { useProgress } from '@/store/progress';
+import { HeroCard } from '@/features/library/HeroCard';
+import { SectionRow } from '@/features/library/SectionRow';
+import { useLibrary } from '@/features/library/useLibrary';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radii } from '@/theme/tokens';
-import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { IconButton } from '@/ui/IconButton';
 import { Txt } from '@/ui/Txt';
 
-/** Library (home). M1 shell: one card per passage. The full hero and sections come in M2. */
+function openPassage(id: string) {
+  router.push({ pathname: '/passage/[id]', params: { id } });
+}
+
+/** Library (home): Today's drawing, then Popular, New and Completed rows. Empty rows are hidden. */
 export default function Library() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const byPassage = useProgress((s) => s.byPassage);
+  const { width } = useWindowDimensions();
+  const { hero, popular, newest, completed } = useLibrary();
+  const heroWidth = Math.min(width - 40, 480);
 
   return (
     <ScrollView
@@ -36,39 +38,22 @@ export default function Library() {
         </IconButton>
       </View>
 
-      {passages.map((p) => {
-        const lp = loadPassage(p);
-        const saved = byPassage[p.id];
-        const order = saved && saved.contentKey === lp.key ? saved.order : [];
-        const derived = deriveProgress(lp.geometry, order);
-        const pct = percentFilled(derived.filledCount, lp.geometry.count);
-        const cta = pct >= 100 ? 'View' : order.length > 0 ? 'Continue' : 'Start';
-        return (
-          <View
-            key={p.id}
-            style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}
-          >
-            <Thumbnail lp={lp} filled={derived.filled} width={300} />
-            <Txt variant="title">{p.title}</Txt>
-            <Txt variant="small" color="muted">
-              {order.length > 0
-                ? `${pct}% colored`
-                : `${lp.geometry.count} areas, about ${p.estimatedMinutes} minutes`}
-            </Txt>
-            <Button
-              label={cta}
-              accessibilityLabel={`${cta} ${p.title}`}
-              onPress={() => router.push({ pathname: '/passage/[id]', params: { id: p.id } })}
-            />
-          </View>
-        );
-      })}
+      {hero && <HeroCard entry={hero} width={heroWidth} onOpen={openPassage} />}
+      {popular.length > 0 && <SectionRow title="Popular" entries={popular} onOpen={openPassage} />}
+      {newest.length > 0 && <SectionRow title="New" entries={newest} onOpen={openPassage} />}
+      {completed.length > 0 && (
+        <SectionRow title="Completed" entries={completed} onOpen={openPassage} />
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 20, gap: 20 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  card: { borderRadius: radii.lg, borderWidth: 1, padding: 16, gap: 10, alignItems: 'flex-start' },
+  page: { gap: 24 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
 });

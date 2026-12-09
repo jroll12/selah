@@ -11,6 +11,8 @@ const ICONS = {
   chevronDown: 'M6 9 L12 15 L18 9',
   close: 'M6 6 L18 18 M18 6 L6 18',
   check: 'M5 12.5 L10 17.5 L19 7',
+  print: 'M7 9 L7 4 L17 4 L17 9 M7 17 L5 17 L5 10 L19 10 L19 17 L17 17 M7 14 L17 14 L17 20 L7 20 Z',
+  share: 'M12 15 L12 4 M8 8 L12 4 L16 8 M5 13 L5 19 L19 19 L19 13',
 } as const;
 
 export type IconName = keyof typeof ICONS;
