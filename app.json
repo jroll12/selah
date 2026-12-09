@@ -51,6 +51,18 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "18707017-190f-458e-8eb9-3fd553abfa3a"
+      }
+    },
+    "owner": "jroloff1",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/18707017-190f-458e-8eb9-3fd553abfa3a"
     }
   }
 }
