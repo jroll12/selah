@@ -13,6 +13,7 @@ import { Icon } from '@/ui/Icon';
 import { CloseButton, ModalShell } from '@/ui/ModalShell';
 import { StatusLine } from '@/ui/StatusLine';
 import { Txt } from '@/ui/Txt';
+import { shareArt } from './exportArt';
 import {
   SHARE_COPY,
   SHARE_SECTIONS,
@@ -58,15 +59,24 @@ function ShareCard({ lp, onClose }: { lp: LoadedPassage; onClose(): void }) {
   );
   const [include, setInclude] = useState(() => defaultShareInclude(reflection));
   const [status, setStatus] = useState('');
+  // The finished drawing goes with the reflection unless the user turns it off.
+  const [withDrawing, setWithDrawing] = useState(true);
 
   const text = useMemo(
     () => buildShareText(lp.passage.reference, lp.passage.translation, reflection, include),
     [lp.passage.reference, lp.passage.translation, reflection, include],
   );
-  const shareable = canShare(reflection, include);
+  const hasText = canShare(reflection, include);
+  const shareable = hasText || withDrawing;
 
   const share = useCallback(async () => {
     setStatus('');
+    if (withDrawing) {
+      // Chosen sections go along as text. With none chosen, the drawing goes with its caption.
+      const result = await shareArt(lp, hasText ? text : undefined);
+      setStatus(result.message);
+      return;
+    }
     try {
       await Share.share({ message: text });
     } catch {
@@ -82,7 +92,7 @@ function ShareCard({ lp, onClose }: { lp: LoadedPassage; onClose(): void }) {
       }
       setStatus(SHARE_COPY.failed);
     }
-  }, [text]);
+  }, [text, withDrawing, hasText, lp]);
 
   return (
     <View
@@ -144,6 +154,29 @@ function ShareCard({ lp, onClose }: { lp: LoadedPassage; onClose(): void }) {
               </Pressable>
             );
           })}
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Drawing"
+            aria-checked={withDrawing}
+            onPress={() => setWithDrawing((v) => !v)}
+            style={[
+              styles.chip,
+              {
+                backgroundColor: withDrawing ? colors.primary : colors.bg,
+                borderColor: withDrawing ? colors.primary : colors.line,
+              },
+            ]}
+          >
+            <View style={styles.chipTop}>
+              {withDrawing && <Icon name="check" size={16} color={colors.onPrimary} />}
+              <Txt variant="label" color={withDrawing ? 'onPrimary' : 'text'}>
+                Drawing
+              </Txt>
+            </View>
+            <Txt variant="small" color={withDrawing ? 'onPrimary' : 'muted'}>
+              {withDrawing ? 'On' : 'Off'}
+            </Txt>
+          </Pressable>
         </View>
 
         <View style={[styles.preview, { borderColor: colors.line, backgroundColor: colors.bg }]}>
@@ -153,6 +186,11 @@ function ShareCard({ lp, onClose }: { lp: LoadedPassage; onClose(): void }) {
           <Txt variant="verse" selectable>
             {text}
           </Txt>
+          {withDrawing && (
+            <Txt variant="small" color="muted">
+              Your finished drawing is included as a picture.
+            </Txt>
+          )}
           {!shareable && (
             <Txt variant="small" color="muted">
               {SHARE_COPY.empty}

@@ -32,6 +32,10 @@ export const SAVE_COPY = {
   failedWeb: 'Could not save the picture.',
   printing: 'Opening print',
   printFailed: 'Could not open printing.',
+  sharing: 'Opening share',
+  shareFailed: 'Could not share the picture.',
+  sharedWebSaved: 'Sharing is not available here. The picture was saved to your downloads.',
+  sharedWebSavedText: 'Sharing is not available here. The picture was saved and the text copied.',
 } as const;
 
 export function pngDataUri(base64: string): string {

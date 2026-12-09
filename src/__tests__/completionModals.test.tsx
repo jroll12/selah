@@ -12,6 +12,7 @@ jest.mock('@/features/library/Thumbnail', () => ({ Thumbnail: () => null }));
 jest.mock('@/features/completion/exportArt', () => ({
   saveArt: jest.fn(async () => ({ ok: true, message: 'Saved to Photos' })),
   printArt: jest.fn(async () => ({ ok: true, message: '' })),
+  shareArt: jest.fn(async () => ({ ok: true, message: '' })),
 }));
 jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => false }));
 jest.mock('react-native-safe-area-context', () => ({
@@ -22,6 +23,7 @@ jest.mock('react-native-safe-area-context', () => ({
 const exportArt = require('@/features/completion/exportArt') as {
   saveArt: jest.Mock;
   printArt: jest.Mock;
+  shareArt: jest.Mock;
 };
 
 const lp = loadPassage(readPsalm23());
@@ -60,6 +62,17 @@ describe('CompletionModal', () => {
     expect(screen.getByRole('button', { name: 'Save picture' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Print picture and passage' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+  });
+
+  it('Share sends the drawing alone, without any reflection text', async () => {
+    seed({ observe: 'Private thought', pray: 'Private prayer' });
+    useSession.getState().setModal('complete');
+    await render(<CompletionModal lp={lp} order={order} onWatchReplay={() => {}} />);
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: 'Share picture' }));
+    });
+    expect(exportArt.shareArt).toHaveBeenCalledTimes(1);
+    expect(exportArt.shareArt).toHaveBeenCalledWith(lp);
   });
 
   it('close hides the modal and marks the completion seen', async () => {
@@ -162,23 +175,55 @@ describe('ShareModal', () => {
     const share = screen.getByRole('button', { name: 'Share reflection' });
     expect(share.props.accessibilityState.disabled).toBe(false);
     await fireEvent.press(screen.getByRole('switch', { name: 'Observe' }));
+    // The drawing alone is still something to share.
+    expect(
+      screen.getByRole('button', { name: 'Share reflection' }).props.accessibilityState.disabled,
+    ).toBe(false);
+    await fireEvent.press(screen.getByRole('switch', { name: 'Drawing' }));
     expect(
       screen.getByRole('button', { name: 'Share reflection' }).props.accessibilityState.disabled,
     ).toBe(true);
     expect(screen.getByText('Nothing selected yet.')).toBeTruthy();
   });
 
-  it('shares the previewed text with the native share sheet', async () => {
+  it('shares the drawing with the chosen text by default', async () => {
+    seed({ observe: 'God leads me', pray: 'Thank you' });
+    useSession.getState().setModal('share');
+    await render(<ShareModal lp={lp} />);
+    expect(screen.getByRole('switch', { name: 'Drawing' }).props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: 'Share reflection' }));
+    });
+    // Pray is off by default, so its text must not be sent.
+    expect(exportArt.shareArt).toHaveBeenCalledWith(lp, 'Psalm 23 (BSB)\n\nObserve\nGod leads me');
+  });
+
+  it('shares only the drawing when no text section is on', async () => {
+    seed({ observe: 'God leads me' });
+    useSession.getState().setModal('share');
+    await render(<ShareModal lp={lp} />);
+    await fireEvent.press(screen.getByRole('switch', { name: 'Observe' }));
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: 'Share reflection' }));
+    });
+    expect(exportArt.shareArt).toHaveBeenCalledWith(lp, undefined);
+  });
+
+  it('shares the previewed text with the native share sheet when the drawing is off', async () => {
     const spy = jest
       .spyOn(Share, 'share')
       .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
     seed({ observe: 'God leads me' });
     useSession.getState().setModal('share');
     await render(<ShareModal lp={lp} />);
+    await fireEvent.press(screen.getByRole('switch', { name: 'Drawing' }));
     await act(async () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Share reflection' }));
     });
     expect(spy).toHaveBeenCalledWith({ message: 'Psalm 23 (BSB)\n\nObserve\nGod leads me' });
+    expect(exportArt.shareArt).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 

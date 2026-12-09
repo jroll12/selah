@@ -13,7 +13,7 @@ import { useFocusOnOpen } from '@/ui/focus';
 import { CloseButton, ModalShell } from '@/ui/ModalShell';
 import { StatusLine } from '@/ui/StatusLine';
 import { Txt } from '@/ui/Txt';
-import { printArt, saveArt } from './exportArt';
+import { printArt, saveArt, shareArt } from './exportArt';
 import { SAVE_COPY } from './exportSpec';
 
 /** Long enough for the modal's fade out (about 300ms on web) to finish. */
@@ -86,20 +86,32 @@ function CompleteCard({
   const { width, height } = useWindowDimensions();
   const headingRef = useFocusOnOpen(true);
   const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState<'save' | 'print' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'print' | 'share' | null>(null);
 
   // The modal only shows a finished drawing, so every region is filled.
   const filled = useMemo(() => deriveProgress(lp.geometry, order).filled, [lp.geometry, order]);
   const artWidth = Math.min(width - 40 - 40, 420);
 
   const run = useCallback(
-    async (kind: 'save' | 'print') => {
+    async (kind: 'save' | 'print' | 'share') => {
       if (busy) return;
       setBusy(kind);
-      setStatus(kind === 'save' ? SAVE_COPY.saving : SAVE_COPY.printing);
+      setStatus(
+        kind === 'save'
+          ? SAVE_COPY.saving
+          : kind === 'share'
+            ? SAVE_COPY.sharing
+            : SAVE_COPY.printing,
+      );
       // Let the status paint before the synchronous render work starts.
       await new Promise((r) => setTimeout(r, 30));
-      const result = kind === 'save' ? await saveArt(lp) : await printArt(lp);
+      // Sharing from here sends the drawing alone. The reflection has its own preview and toggles.
+      const result =
+        kind === 'save'
+          ? await saveArt(lp)
+          : kind === 'share'
+            ? await shareArt(lp)
+            : await printArt(lp);
       setStatus(result.message);
       setBusy(null);
     },
@@ -146,6 +158,15 @@ function CompleteCard({
             style={styles.action}
             disabled={busy !== null}
             onPress={() => run('save')}
+          />
+          <Button
+            label="Share"
+            accessibilityLabel="Share picture"
+            kind="secondary"
+            icon="share"
+            style={styles.action}
+            disabled={busy !== null}
+            onPress={() => run('share')}
           />
           <Button
             label="Print"
