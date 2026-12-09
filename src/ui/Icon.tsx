@@ -19,7 +19,12 @@ export function Icon({ name, size = 24, color }: { name: IconName; size?: number
   const path = useMemo(() => Skia.Path.MakeFromSVGString(ICONS[name])!, [name]);
   const k = size / 24;
   return (
-    <Canvas style={{ width: size, height: size }} pointerEvents="none">
+    // Static icons release their WebGL context after drawing; browsers allow only about 16.
+    <Canvas
+      style={{ width: size, height: size }}
+      pointerEvents="none"
+      __destroyWebGLContextAfterRender
+    >
       <Path
         path={path}
         color={color}

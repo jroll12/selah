@@ -7,6 +7,6 @@ module.exports = defineConfig([
   expoConfig,
   prettier,
   {
-    ignores: ['dist/*', 'tools/*', 'design/*', 'coverage/*', '.expo/*'],
+    ignores: ['dist/*', 'dist-*/*', 'tools/*', 'design/*', 'coverage/*', '.expo/*', '.claude/*'],
   },
 ]);

@@ -1,5 +1,6 @@
 import {
   Canvas,
+  Circle,
   createPicture,
   Group,
   Picture,
@@ -23,10 +24,12 @@ import {
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import type { LoadedPassage } from '@/content/load';
+import { HINT_MS } from '@/game/hint';
 import { isSecondTap, type TapStamp } from '@/game/tapSequence';
 import {
   clampViewport,
@@ -45,11 +48,16 @@ import { numberFontAsset } from '@/theme/fonts';
 /** Outline width on screen, in points. */
 const OUTLINE_PT = 0.75;
 const ANIM_MS = 320;
+/** Hint ring: gold stroke over a navy edge, so it reads on paper and on any fill. */
+const HINT_RING_PT = 3;
+const HINT_EDGE_PT = 6;
 
 export interface PuzzleCanvasHandle {
   /** Animate to a viewport (hint, completion zoom-out). Instant with reduced motion. */
   animateTo(v: Viewport, onDone?: () => void): void;
   getViewport(): Viewport;
+  /** Points per puzzle unit at zoom 1 for the current view size. */
+  getFitScale(): number;
 }
 
 export interface PuzzleCanvasProps {
@@ -65,6 +73,12 @@ export interface PuzzleCanvasProps {
   onDoubleTap?(): void;
   /** Called when a gesture or animation settles. Persist it here. */
   onViewportSettled(v: Viewport): void;
+  /** Region to ring in gold for HINT_MS, or null. */
+  hintRegion?: number | null;
+  /** Draw outlines on unfilled regions (off during the replay). Default true. */
+  outlines?: boolean;
+  /** Hide the numbers layer (during the replay). */
+  hideNumbers?: boolean;
   style?: ViewStyle;
 }
 
@@ -78,6 +92,9 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
     onTapPuzzle,
     onDoubleTap,
     onViewportSettled,
+    hintRegion = null,
+    outlines = true,
+    hideNumbers = false,
     style,
   },
   ref,
@@ -95,7 +112,7 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
   const onLayout = useCallback(
     (e: LayoutChangeEvent) => {
       const { width, height } = e.nativeEvent.layout;
-      size.value = { width, height };
+      size.set({ width, height });
       setJsSize({ width, height });
     },
     [size],
@@ -121,16 +138,14 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
   ]);
 
   // Base layer: re-recorded only when fills, selection, tint or the settled zoom change.
+  // The outline width is quantized to 10 percent steps of scale, so the view resizing under
+  // the sheet animation does not re-record every frame.
   const settledScale = fitScale(jsSize, puzzle) * settledZoom;
+  const scaleStep = settledScale > 0 ? Math.round(Math.log(settledScale) * 10) : null;
+  const outlineWidth = scaleStep === null ? 1 : OUTLINE_PT / Math.exp(scaleStep / 10);
   const picture = useMemo(
-    () =>
-      buildBasePicture(lp, paths, {
-        filled,
-        selected,
-        showMatching,
-        outlineWidth: settledScale > 0 ? OUTLINE_PT / settledScale : 1,
-      }),
-    [lp, paths, filled, selected, showMatching, settledScale],
+    () => buildBasePicture(lp, paths, { filled, selected, showMatching, outlineWidth, outlines }),
+    [lp, paths, filled, selected, showMatching, outlineWidth, outlines],
   );
 
   // Numbers layer: drawn per frame in screen space.
@@ -150,19 +165,62 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
   }, [font, lp]);
   const filledSV = useSharedValue<number[]>(Array.from(filled));
   useEffect(() => {
-    filledSV.value = Array.from(filled);
+    filledSV.set(Array.from(filled));
   }, [filled, filledSV]);
+  const hideNumbersSV = useSharedValue(hideNumbers);
+  useEffect(() => {
+    hideNumbersSV.set(hideNumbers);
+  }, [hideNumbers, hideNumbersSV]);
   const numberPaint = useMemo(() => {
     const p = Skia.Paint();
     p.setAntiAlias(true);
     p.setColor(Skia.Color(art.numberInk));
     return p;
   }, []);
+
+  // Hint ring around one region's number, in screen space. Fades out over HINT_MS.
+  const hint = useSharedValue<{ x: number; y: number; r: number } | null>(null);
+  const hintAlpha = useSharedValue(0);
+  useEffect(() => {
+    if (hintRegion === null) {
+      hint.set(null);
+      hintAlpha.set(0);
+      return;
+    }
+    const g = lp.geometry;
+    hint.set({ x: g.labelX[hintRegion]!, y: g.labelY[hintRegion]!, r: g.r[hintRegion]! });
+    if (reduceMotion) {
+      hintAlpha.set(1);
+    } else {
+      hintAlpha.set(
+        withSequence(
+          withTiming(1, { duration: 0 }),
+          withTiming(1, { duration: HINT_MS * 0.6 }),
+          withTiming(0, { duration: HINT_MS * 0.4, easing: Easing.out(Easing.quad) }),
+        ),
+      );
+    }
+  }, [hintRegion, hint, hintAlpha, lp, reduceMotion]);
+  const ringX = useDerivedValue(() => {
+    const h = hint.value;
+    return h ? h.x * transform.value.scale + transform.value.tx : -100;
+  });
+  const ringY = useDerivedValue(() => {
+    const h = hint.value;
+    return h ? h.y * transform.value.scale + transform.value.ty : -100;
+  });
+  const ringR = useDerivedValue(() => {
+    const h = hint.value;
+    return h ? Math.max(h.r * transform.value.scale, 10) + 6 : 0;
+  });
+  const ringOpacity = useDerivedValue(() => (hint.value ? hintAlpha.value : 0));
+
   const numbers = useDerivedValue(() => {
     const t = transform.value;
     const f = filledSV.value;
+    const hidden = hideNumbersSV.value;
     return createPicture((canvas) => {
-      if (!font || !labels) return;
+      if (hidden || !font || !labels) return;
       drawNumbers(
         canvas,
         labels,
@@ -195,18 +253,20 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
         onDone?.();
       };
       if (reduceMotion) {
-        zoom.value = v.zoom;
-        cx.value = v.cx;
-        cy.value = v.cy;
+        zoom.set(v.zoom);
+        cx.set(v.cx);
+        cy.set(v.cy);
         finish();
         return;
       }
       const cfg = { duration: ANIM_MS, easing: Easing.out(Easing.cubic) };
-      zoom.value = withTiming(v.zoom, cfg);
-      cx.value = withTiming(v.cx, cfg);
-      cy.value = withTiming(v.cy, cfg, (done) => {
-        if (done) scheduleOnRN(finish);
-      });
+      zoom.set(withTiming(v.zoom, cfg));
+      cx.set(withTiming(v.cx, cfg));
+      cy.set(
+        withTiming(v.cy, cfg, (done) => {
+          if (done) scheduleOnRN(finish);
+        }),
+      );
     },
     [cx, cy, puzzle, reduceMotion, settle, size, zoom],
   );
@@ -215,9 +275,10 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
     ref,
     () => ({
       animateTo,
-      getViewport: () => ({ zoom: zoom.value, cx: cx.value, cy: cy.value }),
+      getViewport: () => ({ zoom: zoom.get(), cx: cx.get(), cy: cy.get() }),
+      getFitScale: () => fitScale(size.get(), puzzle),
     }),
-    [animateTo, cx, cy, zoom],
+    [animateTo, cx, cy, puzzle, size, zoom],
   );
 
   // Gestures. Pinch zooms around the focal point; one finger pans; taps act immediately.
@@ -308,6 +369,24 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
             <Picture picture={picture} />
           </Group>
           <Picture picture={numbers} />
+          <Group opacity={ringOpacity}>
+            <Circle
+              cx={ringX}
+              cy={ringY}
+              r={ringR}
+              style="stroke"
+              strokeWidth={HINT_EDGE_PT}
+              color={art.hintEdge}
+            />
+            <Circle
+              cx={ringX}
+              cy={ringY}
+              r={ringR}
+              style="stroke"
+              strokeWidth={HINT_RING_PT}
+              color={art.hintRing}
+            />
+          </Group>
         </Canvas>
       </View>
     </GestureDetector>

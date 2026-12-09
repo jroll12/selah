@@ -1,36 +1,45 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Platform,
+  Pressable,
   StyleSheet,
   View,
   type AccessibilityActionEvent,
   type LayoutChangeEvent,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { loadPassage, type LoadedPassage } from '@/content/load';
 import { getPassageData } from '@/content/registry';
+import { PaletteStrip } from '@/features/coloring/PaletteStrip';
+import { PuzzleCanvas, type PuzzleCanvasHandle } from '@/features/coloring/PuzzleCanvas';
+import { useReplay } from '@/features/coloring/useReplay';
 import { CompletionModal } from '@/features/completion/CompletionModal';
 import { ShareModal } from '@/features/completion/ShareModal';
 import { DevMenu } from '@/features/dev/DevMenu';
 import { DEV_MENU_ENABLED } from '@/features/dev/flags';
 import { FrameMeter } from '@/features/dev/FrameMeter';
-import { PaletteStrip } from '@/features/coloring/PaletteStrip';
-import { PuzzleCanvas, type PuzzleCanvasHandle } from '@/features/coloring/PuzzleCanvas';
 import { PassageSheet } from '@/features/sheet/PassageSheet';
 import {
   filledAnnouncement,
   FIRST_RUN_STATUS,
+  hintAnnouncement,
   puzzleSummary,
+  REPLAY_STATUS,
   wrongColorMessage,
 } from '@/game/copy';
-import { pickHintRegion } from '@/game/hint';
+import { HINT_MS, hintZoom, pickHintRegion } from '@/game/hint';
 import { percentFilled } from '@/game/progress';
 import { resolveTap } from '@/geometry/hitTest';
-import type { Viewport } from '@/geometry/viewport';
+import { fitViewport, type Viewport } from '@/geometry/viewport';
+import { filledFromOrder } from '@/render/basePicture';
 import { artInset, PlayLayoutContext, type PlayLayout } from '@/render/layout';
 import { useProgress } from '@/store/progress';
 import { useSession } from '@/store/session';
@@ -61,8 +70,10 @@ function haptic() {
 
 function Drawing({ lp }: { lp: LoadedPassage }) {
   const id = lp.passage.id;
+  const g = lp.geometry;
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const reduceMotion = useReducedMotion();
 
   // Creates or restores progress; the store subscription below re-renders when it is ready.
   useLayoutEffect(() => {
@@ -75,6 +86,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
   const showMatching = useSettings((s) => s.showMatching);
   const hasFilledOnce = useSettings((s) => s.hasFilledOnce);
   const coach = useSession((s) => s.coach);
+  const hintRegion = useSession((s) => s.hintRegion);
 
   const canvas = useRef<PuzzleCanvasHandle>(null);
   const lastSwitch = useRef<{ prev: number; t: number } | null>(null);
@@ -99,8 +111,36 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
   );
 
   const selected = progress?.selected ?? null;
-  const complete = derived ? derived.filledCount === lp.geometry.count : false;
-  const pct = derived ? percentFilled(derived.filledCount, lp.geometry.count) : 0;
+  const complete = derived ? derived.filledCount === g.count : false;
+  const pct = derived ? percentFilled(derived.filledCount, g.count) : 0;
+  const fit = useMemo(() => fitViewport({ width: g.width, height: g.height }), [g]);
+
+  // Completion: zoom back to fit, replay the user's fills, then open the modal.
+  const onReplayDone = useCallback(() => {
+    useSession.getState().setReplaying(false);
+    useSession.getState().setModal('complete');
+  }, []);
+  const replay = useReplay(g.count, onReplayDone);
+  const startReplay = replay.start;
+  const playCompletion = useCallback(() => {
+    const session = useSession.getState();
+    session.hideSheet();
+    session.setHint(null);
+    session.setModal('none');
+    if (reduceMotion) {
+      session.setModal('complete');
+      return;
+    }
+    session.setReplaying(true);
+    if (canvas.current) canvas.current.animateTo(fit, startReplay);
+    else startReplay();
+  }, [fit, reduceMotion, startReplay]);
+  const replaying = replay.shown !== null;
+  const order = progress?.order;
+  const replayFilled = useMemo(
+    () => (replay.shown === null || !order ? null : filledFromOrder(g.count, order, replay.shown)),
+    [g.count, order, replay.shown],
+  );
 
   const fillRegion = useCallback(
     (region: number) => {
@@ -111,16 +151,14 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
       const session = useSession.getState();
       session.setCoach(null);
       if (result.completed) {
-        // M2a adds the zoom to fit and the replay before the modal.
-        session.hideSheet();
-        session.setModal('complete');
+        playCompletion();
       } else if (result.unlockedSet !== null) {
         haptic();
         session.openSheet('latest', result.unlockedSet, true);
       }
       return result;
     },
-    [lp],
+    [lp, playCompletion],
   );
 
   const onTapPuzzle = useCallback(
@@ -165,6 +203,38 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
     [id],
   );
 
+  // "Show me one number": frame one unfilled region of the selected color and ring it in gold.
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (hintTimer.current) clearTimeout(hintTimer.current);
+    },
+    [],
+  );
+  const onHint = useCallback(() => {
+    const state = useProgress.getState();
+    const p = state.byPassage[id];
+    const d = state.derived[id];
+    const c = canvas.current;
+    if (!p || !d || !c) return;
+    const v = c.getViewport();
+    const target = pickHintRegion(g, d.filled, d.remaining, p.selected, v.cx, v.cy);
+    if (!target) return;
+    const session = useSession.getState();
+    if (target.n !== p.selected) state.select(id, target.n);
+    session.setCoach(null);
+    const zoom = Math.max(v.zoom, hintZoom(g.r[target.region]!, c.getFitScale()));
+    c.animateTo({ zoom, cx: g.labelX[target.region]!, cy: g.labelY[target.region]! });
+    session.setHint(target.region);
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = setTimeout(() => {
+      if (useSession.getState().hintRegion === target.region) useSession.getState().setHint(null);
+    }, HINT_MS);
+    AccessibilityInfo.announceForAccessibility(hintAnnouncement(target.n));
+  }, [g, id]);
+
+  const onFit = useCallback(() => canvas.current?.animateTo(fit), [fit]);
+
   // Screen reader: "Fill next area" fills one unfilled region of the selected color.
   const onAccessibilityAction = useCallback(
     (e: AccessibilityActionEvent) => {
@@ -174,7 +244,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
       const d = state.derived[id];
       if (!p || !d) return;
       const v = p.viewport;
-      const target = pickHintRegion(lp.geometry, d.filled, d.remaining, p.selected, v.cx, v.cy);
+      const target = pickHintRegion(g, d.filled, d.remaining, p.selected, v.cx, v.cy);
       if (!target) return;
       if (target.n !== p.selected) state.select(id, target.n);
       fillRegion(target.region);
@@ -183,12 +253,13 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
         filledAnnouncement(target.n, after.remaining[target.n] ?? 0),
       );
     },
-    [fillRegion, id, lp],
+    [fillRegion, g, id],
   );
 
   if (!progress || !derived) return null;
 
-  const status = !hasFilledOnce ? FIRST_RUN_STATUS : coach;
+  const zoomedIn = progress.viewport.zoom > 1.01;
+  const status = replaying ? REPLAY_STATUS : !hasFilledOnce ? FIRST_RUN_STATUS : coach;
   const remainingSelected = selected !== null ? (derived.remaining[selected] ?? 0) : 0;
   const summary = puzzleSummary(
     lp.passage.title,
@@ -201,9 +272,11 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
     <PlayLayoutContext.Provider value={playLayout}>
       <View style={[styles.page, { backgroundColor: colors.bg, paddingTop: insets.top + 4 }]}>
         <View style={styles.header}>
-          <IconButton accessibilityLabel="Back to Library" onPress={() => router.back()}>
-            <Icon name="back" color={colors.text} />
-          </IconButton>
+          <View style={styles.side}>
+            <IconButton accessibilityLabel="Back to Library" onPress={() => router.back()}>
+              <Icon name="back" color={colors.text} />
+            </IconButton>
+          </View>
           <View style={styles.titleBox}>
             <Txt variant="heading" numberOfLines={1} accessibilityRole="header">
               {lp.passage.title}
@@ -212,23 +285,28 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
               {pct}%
             </Txt>
           </View>
-          {complete && (
-            <IconButton
-              accessibilityLabel="Open completed drawing"
-              onPress={() => useSession.getState().setModal('complete')}
-            >
-              <Icon name="download" color={colors.text} />
-            </IconButton>
-          )}
-          {DEV_MENU_ENABLED ? (
-            <IconButton accessibilityLabel="Open dev menu" onPress={() => setDevOpen(true)}>
-              <Txt variant="small" color="muted">
-                Dev
-              </Txt>
-            </IconButton>
-          ) : (
-            <View style={styles.spacer} />
-          )}
+          <View style={[styles.side, styles.sideEnd]}>
+            {complete ? (
+              <IconButton
+                accessibilityLabel="Open completed drawing"
+                disabled={replaying}
+                onPress={() => useSession.getState().setModal('complete')}
+              >
+                <Icon name="download" color={colors.text} />
+              </IconButton>
+            ) : (
+              <IconButton accessibilityLabel="Show me one number" onPress={onHint}>
+                <Icon name="magnifier" color={colors.text} />
+              </IconButton>
+            )}
+            {DEV_MENU_ENABLED && (
+              <IconButton accessibilityLabel="Open dev menu" onPress={() => setDevOpen(true)}>
+                <Txt variant="small" color="muted">
+                  Dev
+                </Txt>
+              </IconButton>
+            )}
+          </View>
         </View>
 
         <Animated.View
@@ -242,14 +320,40 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
           <PuzzleCanvas
             ref={canvas}
             lp={lp}
-            filled={derived.filled}
-            selected={complete ? null : selected}
+            filled={replayFilled ?? derived.filled}
+            selected={complete || replaying ? null : selected}
             showMatching={showMatching}
             initialViewport={progress.viewport}
             onTapPuzzle={onTapPuzzle}
             onDoubleTap={onDoubleTap}
             onViewportSettled={onViewportSettled}
+            hintRegion={replaying ? null : hintRegion}
+            outlines={!replaying}
+            hideNumbers={replaying}
           />
+          {zoomedIn && !replaying && (
+            <View style={styles.fitButton}>
+              <IconButton
+                accessibilityLabel="Fit to screen"
+                onPress={onFit}
+                style={{
+                  ...styles.fitInner,
+                  backgroundColor: colors.surface,
+                  borderColor: colors.line,
+                }}
+              >
+                <Icon name="fit" size={20} color={colors.text} />
+              </IconButton>
+            </View>
+          )}
+          {replaying && (
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              accessibilityRole="button"
+              accessibilityLabel="Skip replay"
+              onPress={replay.skip}
+            />
+          )}
           {meterOn && <FrameMeter />}
         </Animated.View>
 
@@ -274,14 +378,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
         </View>
 
         <PassageSheet lp={lp} filledCount={derived.filledCount} complete={complete} />
-        <CompletionModal
-          lp={lp}
-          order={progress.order}
-          onWatchReplay={() => {
-            // M2a replaces this with the canvas replay, then reopens the modal.
-            useSession.getState().setModal('none');
-          }}
-        />
+        <CompletionModal lp={lp} order={progress.order} onWatchReplay={playCompletion} />
         <ShareModal lp={lp} />
 
         {DEV_MENU_ENABLED && (
@@ -296,11 +393,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
             }}
             onReset={() => {
               useProgress.getState().devReset(lp);
-              canvas.current?.animateTo({
-                zoom: 1,
-                cx: lp.geometry.width / 2,
-                cy: lp.geometry.height / 2,
-              });
+              canvas.current?.animateTo(fit);
               setDevOpen(false);
             }}
           />
@@ -315,7 +408,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 4 },
   titleBox: { flex: 1, alignItems: 'center' },
-  spacer: { width: 44 },
+  side: { width: 96, flexDirection: 'row', alignItems: 'center' },
+  sideEnd: { justifyContent: 'flex-end' },
   artCard: {
     flex: 1,
     marginHorizontal: 12,
@@ -326,6 +420,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: art.cardBorder,
   },
+  fitButton: { position: 'absolute', top: 8, right: 8 },
+  fitInner: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
   statusBox: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 20 },
   status: { textAlign: 'center' },
 });

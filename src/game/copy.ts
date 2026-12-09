@@ -24,3 +24,10 @@ export function filledAnnouncement(n: number, remainingInColor: number): string 
   if (remainingInColor === 0) return `Filled an area with color ${n}. Color ${n} is finished.`;
   return `Filled an area with color ${n}. ${remainingInColor} left in this color.`;
 }
+
+export const REPLAY_STATUS = 'Replaying your drawing. Tap the picture to skip.';
+
+/** Screen reader line after "Show me one number". */
+export function hintAnnouncement(n: number): string {
+  return `Color ${n}. A gold ring marks one area to fill.`;
+}

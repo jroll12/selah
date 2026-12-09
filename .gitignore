@@ -42,3 +42,7 @@ yarn-error.*
 
 # Skia web runtime, copied from node_modules by `npm run setup:web`
 public/canvaskit.wasm
+
+# Agent worktrees and local web check builds
+.claude/worktrees/
+dist-*/

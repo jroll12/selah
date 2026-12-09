@@ -7,3 +7,5 @@ tools
 content
 package-lock.json
 PROMPT.md
+.claude
+dist-*
