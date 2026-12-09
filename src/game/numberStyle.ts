@@ -1,5 +1,5 @@
 /** Number rendering rules on the canvas, in screen points. */
-export const NUMBERS = {
+const NUMBERS = {
   hideBelowRadiusPt: 6,
   fullOpacityAtRadiusPt: 8,
   minFontPt: 9,

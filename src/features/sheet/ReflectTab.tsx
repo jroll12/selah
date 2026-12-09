@@ -13,8 +13,8 @@ import { useSession } from '@/store/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radii, type } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
+import { focusRef } from '@/ui/focus';
 import { Txt } from '@/ui/Txt';
-import { focusRef } from './focus';
 
 /**
  * Observe, Apply, Pray. Free writing only: no highlighting or formatting tools. Apply and Pray

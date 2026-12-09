@@ -3,7 +3,7 @@
  * previous one within 250ms and 24pt is the second half of a double tap: it does not fill,
  * it toggles zoom, and it reverts a color switch made by the first tap.
  */
-export const DOUBLE_TAP = { maxMs: 250, maxDistPt: 24 } as const;
+const DOUBLE_TAP = { maxMs: 250, maxDistPt: 24 } as const;
 
 export interface TapStamp {
   t: number;

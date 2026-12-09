@@ -7,9 +7,12 @@ import { useProgress } from '@/store/progress';
 import { useSession } from '@/store/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radii } from '@/theme/tokens';
+import { Button } from '@/ui/Button';
+import { useFocusOnOpen } from '@/ui/focus';
 import { Icon } from '@/ui/Icon';
+import { CloseButton, ModalShell } from '@/ui/ModalShell';
+import { StatusLine } from '@/ui/StatusLine';
 import { Txt } from '@/ui/Txt';
-import { ActionButton, CloseButton, ModalShell, StatusLine, useFocusOnOpen } from './modalKit';
 import {
   SHARE_COPY,
   SHARE_SECTIONS,
@@ -19,7 +22,7 @@ import {
 } from './shareInclude';
 
 /**
- * M2 contract (workstream c owns this file). Visible when useSession().modal === 'share'.
+ * Visible when useSession().modal === 'share'.
  * The share preview for the reflection: Observe, Apply and Pray toggles (Pray off by default,
  * empty sections disabled), a preview of the text including the passage reference, and a
  * Share button using the native share sheet. Reads the reflection from useProgress.
@@ -157,11 +160,11 @@ function ShareCard({ lp, onClose }: { lp: LoadedPassage; onClose(): void }) {
           )}
         </View>
 
-        <ActionButton
+        <Button
           label="Share"
           accessibilityLabel="Share reflection"
           icon="share"
-          kind="primary"
+          style={styles.action}
           disabled={!shareable}
           onPress={share}
         />
@@ -206,4 +209,5 @@ const styles = StyleSheet.create({
   },
   chipTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   preview: { borderWidth: 1, borderRadius: radii.md, padding: 14, gap: 6 },
+  action: { minHeight: 48 },
 });

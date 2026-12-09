@@ -6,7 +6,7 @@ import { heroAria, heroCta, heroMeta, type LibraryEntry } from './sections';
 import { Thumbnail } from './Thumbnail';
 
 /** Progress bar with a text value beside it, so state is never color alone. */
-export function ProgressBar({ percent, label }: { percent: number; label: string }) {
+function ProgressBar({ percent, label }: { percent: number; label: string }) {
   const { colors } = useTheme();
   return (
     <View style={styles.progressRow}>

@@ -1,8 +1,8 @@
 import type { SheetTab } from '../store/session';
 
 /** Share of the window height used by the sheet. */
-export const SHEET_NORMAL_RATIO = 0.6;
-export const SHEET_TALL_RATIO = 0.78;
+const SHEET_NORMAL_RATIO = 0.6;
+const SHEET_TALL_RATIO = 0.78;
 /** The art keeps at least this much height above the sheet. */
 export const MIN_ART_HEIGHT = 160;
 /** Never go below this, so the primary button and a few lines always fit. */

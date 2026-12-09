@@ -17,6 +17,7 @@ Checks (the same ones CI runs):
 ```bash
 npm run lint
 npm run typecheck
+npm run format:check
 npm run validate-content
 npm test
 ```
@@ -49,7 +50,8 @@ Every top-level JSON file in `content/` is loaded as a passage. No code change i
 - `src/geometry`, `src/game`: pure logic (hit testing, viewport, unlocks, hints), unit tested
 - `src/store`: Zustand stores (progress and settings persist locally)
 - `src/render`: Skia picture building shared by the canvas, thumbnails and snapshots
-- `src/features`: coloring, dev tools (more in later milestones)
+- `src/features`: coloring (canvas, palette, replay), sheet (verses and Reflect), library, completion (modal, Save, Print, share), dev tools
+- `src/ui`: shared kit (text, buttons, icons, modal shell, status line, focus helpers)
 - `tools`: art pipeline (Python)
 
 See `PLAN.md` for the approved plan and `PROMPT.md` for the full spec.

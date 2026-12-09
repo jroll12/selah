@@ -34,7 +34,8 @@ export function Thumbnail({
       accessible={false}
       importantForAccessibility="no-hide-descendants"
     >
-      <Canvas style={{ width, height }}>
+      {/* Static: drawn once, then the WebGL context is released. Browsers allow only about 16. */}
+      <Canvas style={{ width, height }} __destroyWebGLContextAfterRender>
         <Group transform={[{ scale }]}>
           <Picture picture={picture} />
         </Group>

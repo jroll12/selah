@@ -1,8 +1,9 @@
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { Button } from '@/ui/Button';
-import { Txt } from '@/ui/Txt';
+import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radii } from '@/theme/tokens';
+import { Button } from '@/ui/Button';
+import { ModalShell } from '@/ui/ModalShell';
+import { Txt } from '@/ui/Txt';
 
 export interface DevMenuProps {
   visible: boolean;
@@ -24,13 +25,7 @@ export function DevMenu({
 }: DevMenuProps) {
   const { colors } = useTheme();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        style={styles.scrim}
-        onPress={onClose}
-        accessibilityLabel="Close dev menu"
-        accessibilityRole="button"
-      />
+    <ModalShell visible={visible} onClose={onClose} align="center">
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
         <Txt variant="heading">Dev menu</Txt>
         <Txt variant="small" color="muted">
@@ -45,17 +40,14 @@ export function DevMenu({
         <Button label="Reset this drawing" kind="secondary" onPress={onReset} />
         <Button label="Close" kind="text" onPress={onClose} />
       </View>
-    </Modal>
+    </ModalShell>
   );
 }
 
 const styles = StyleSheet.create({
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
   card: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    top: '25%',
+    width: '100%',
+    maxWidth: 420,
     borderRadius: radii.lg,
     borderWidth: 1,
     padding: 20,

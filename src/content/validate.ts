@@ -2,7 +2,7 @@ import { buildGeometry, regionContains } from '../geometry/build.ts';
 import { parsePathRings } from '../geometry/polygon.ts';
 import type { PassageV2 } from './schema.ts';
 
-export const LIMITS = {
+const LIMITS = {
   paletteMin: 60,
   paletteMax: 80,
   regionsMin: 250,

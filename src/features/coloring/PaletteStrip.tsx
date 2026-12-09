@@ -28,8 +28,8 @@ const RING_STROKE = 3;
 const RING_SIZE = swatch.selectedSize + 2 * (RING_GAP + RING_STROKE);
 const SLOT = RING_SIZE + 6;
 /** A finished color shows its check this long, then collapses out of the strip. */
-export const CHECK_MS = 500;
-export const COLLAPSE_MS = 220;
+const CHECK_MS = 500;
+const COLLAPSE_MS = 220;
 
 export interface PaletteStripProps {
   lp: LoadedPassage;

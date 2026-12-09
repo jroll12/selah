@@ -4,7 +4,7 @@
  * in puzzle units, so it survives screen size and orientation changes.
  */
 
-export const ZOOM = { min: 1, max: 8, doubleTap: 3 } as const;
+const ZOOM = { min: 1, max: 8, doubleTap: 3 } as const;
 
 export interface Viewport {
   /** 1 is fit to screen, up to 8. */
@@ -124,10 +124,4 @@ export function doubleTapTarget(
   'worklet';
   if (v.zoom > 1.01) return fitViewport(puzzle);
   return zoomAround(v, ZOOM.doubleTap, sx, sy, canvas, puzzle);
-}
-
-/** Viewport that centers a puzzle point at a given zoom (used by the hint). */
-export function focusOn(x: number, y: number, zoom: number, canvas: Size, puzzle: Size): Viewport {
-  'worklet';
-  return clampViewport({ zoom: clampZoom(zoom), cx: x, cy: y }, canvas, puzzle);
 }

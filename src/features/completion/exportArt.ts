@@ -20,7 +20,7 @@ import { allVerses, buildPrintHtml } from './printHtml';
  * surface at `scale` times the puzzle size. A GPU surface is tried first; a CPU surface is the
  * fallback, which is also what web without WebGL gets.
  */
-export function renderArtImage(lp: LoadedPassage, scale: number): SkImage {
+function renderArtImage(lp: LoadedPassage, scale: number): SkImage {
   const { width, height } = exportSize(lp.passage.size, scale);
   const surface = Skia.Surface.MakeOffscreen(width, height) ?? Skia.Surface.Make(width, height);
   if (!surface) throw new Error('Could not create an offscreen surface');
@@ -40,7 +40,7 @@ export function renderArtImage(lp: LoadedPassage, scale: number): SkImage {
 }
 
 /** PNG bytes of the finished art at 2x the puzzle size. */
-export function renderArtPng(lp: LoadedPassage, scale: number = EXPORT_SCALE): Uint8Array {
+function renderArtPng(lp: LoadedPassage, scale: number = EXPORT_SCALE): Uint8Array {
   return renderArtImage(lp, scale).encodeToBytes(ImageFormat.PNG);
 }
 

@@ -6,10 +6,10 @@ import { Txt } from '@/ui/Txt';
 import { cardAria, cardState, type LibraryEntry } from './sections';
 import { Thumbnail } from './Thumbnail';
 
-export const CARD_WIDTH = 156;
+const CARD_WIDTH = 156;
 
 /** Small card in a section row: thumbnail, title and a text state. */
-export function PassageCard({ entry, onOpen }: { entry: LibraryEntry; onOpen(id: string): void }) {
+function PassageCard({ entry, onOpen }: { entry: LibraryEntry; onOpen(id: string): void }) {
   const { colors } = useTheme();
   const { item } = entry;
   return (

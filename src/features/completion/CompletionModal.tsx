@@ -9,13 +9,15 @@ import { useSession } from '@/store/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radii } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
+import { useFocusOnOpen } from '@/ui/focus';
+import { CloseButton, ModalShell } from '@/ui/ModalShell';
+import { StatusLine } from '@/ui/StatusLine';
 import { Txt } from '@/ui/Txt';
 import { printArt, saveArt } from './exportArt';
 import { SAVE_COPY } from './exportSpec';
-import { ActionButton, CloseButton, ModalShell, StatusLine, useFocusOnOpen } from './modalKit';
 
 /**
- * M2 contract (workstream c owns this file). Visible when useSession().modal === 'complete'.
+ * Visible when useSession().modal === 'complete'.
  * Shows the finished art, "<title> complete", the translation name, a "Watch replay" text
  * button, "Read the passage" (primary), Save, Print and a close X.
  *
@@ -131,17 +133,21 @@ function CompleteCard({
         <Button label="Watch replay" kind="text" onPress={onWatchReplay} />
         <Button label="Read the passage" onPress={onRead} />
         <View style={styles.actions}>
-          <ActionButton
+          <Button
             label={busy === 'save' ? 'Saving' : 'Save'}
             accessibilityLabel="Save picture"
+            kind="secondary"
             icon="download"
+            style={styles.action}
             disabled={busy !== null}
             onPress={() => run('save')}
           />
-          <ActionButton
+          <Button
             label="Print"
             accessibilityLabel="Print picture and passage"
+            kind="secondary"
             icon="print"
+            style={styles.action}
             disabled={busy !== null}
             onPress={() => run('print')}
           />
@@ -166,4 +172,5 @@ const styles = StyleSheet.create({
   titleBox: { gap: 2, alignItems: 'center' },
   center: { textAlign: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  action: { flexGrow: 1, minHeight: 48 },
 });

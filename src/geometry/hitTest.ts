@@ -1,7 +1,7 @@
 import { bboxDistSq, regionContains, regionDistance, type PassageGeometry } from './build';
 
 /** Forgiving-tap rules, in screen points. */
-export const TAP = {
+const TAP = {
   /** A tap this close to a tiny region of the selected color fills it. */
   forgiveDistancePt: 10,
   /** A region counts as tiny when its on-screen inner radius is under this. */
