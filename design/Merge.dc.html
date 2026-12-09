@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Merged design: push-up reading</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+button:disabled{cursor:default}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #1D6B66;outline-offset:2px}
+[role=dialog] button:focus-visible{outline-color:#1D6B66}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes hintfade{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes ping{0%{box-shadow:0 6px 18px rgba(31,41,51,.28),0 0 0 0 rgba(243,201,105,.8)}70%{box-shadow:0 6px 18px rgba(31,41,51,.28),0 0 0 14px rgba(243,201,105,0)}100%{box-shadow:0 6px 18px rgba(31,41,51,.28),0 0 0 0 rgba(243,201,105,0)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;box-sizing:border-box;overflow:hidden;background:#FAF7F2;color:#1F2933;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column">
+
+<div style="flex:none;display:flex;align-items:center;gap:4px;padding:12px 16px 0 8px">
+<button aria-label="Back" style="width:44px;height:44px;border:0;background:transparent;padding:0;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2933" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<div>
+<h1 style="margin:0;font-size:18px;font-weight:600;line-height:1.2">Psalm 23</h1>
+<div style="font-size:13px;color:#5B6672">Berean Standard Bible</div>
+</div>
+<div style="margin-left:auto;font-size:13px;font-weight:600;color:#5B6672">{{regions}} of 8</div>
+<sc-if value="{{ showHelp }}" hint-placeholder-val="{{ true }}"><button onClick="{{ giveHint }}" aria-label="Show me one number" style="width:44px;height:44px;margin-right:-10px;border:0;background:transparent;padding:0;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5B6672" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg></button></sc-if>
+</div>
+
+<div style="flex:none;padding:8px 20px 10px">
+<div style="position:relative;height:14px">
+<div style="position:absolute;left:0;right:0;top:3px;height:8px;border-radius:4px;background:#E7E1D6"><div style="height:8px;border-radius:4px;background:#1D6B66;width:{{pctW}};transition:width .3s ease"></div></div>
+<div style="position:absolute;top:0;left:25%;margin-left:-7px;width:10px;height:10px;border-radius:50%;border:2px solid #FAF7F2;background:{{d1}}"></div>
+<div style="position:absolute;top:0;left:62.5%;margin-left:-7px;width:10px;height:10px;border-radius:50%;border:2px solid #FAF7F2;background:{{d2}}"></div>
+<div style="position:absolute;top:0;left:100%;margin-left:-14px;width:10px;height:10px;border-radius:50%;border:2px solid #FAF7F2;background:{{d3}}"></div>
+</div>
+</div>
+
+<div style="flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 16px;margin-bottom:{{artPad}};transition:margin-bottom .3s ease">
+<div style="width:100%;transform:scale({{artScale}});transition:transform .3s ease">
+<div style="position:relative;background:#fff;border:1px solid #E7E1D6;border-radius:20px;overflow:hidden">
+<svg viewBox="0 0 300 260" role="img" aria-label="Paint by number scene: a shepherd with two sheep beside still water under green hills" style="display:block;width:100%;height:auto">
+<rect x="0" y="0" width="300" height="130" fill="{{c0}}" onClick="{{ t0 }}" style="stroke:#2B3440;stroke-width:1"/>
+<path d="M0 130 L0 108 Q48 66 118 104 Q146 120 158 130 Z" fill="{{c1}}" onClick="{{ t1 }}" style="stroke:#2B3440;stroke-width:1"/>
+<path d="M122 130 Q178 58 246 92 Q280 108 300 100 L300 130 Z" fill="{{c2}}" onClick="{{ t2 }}" style="stroke:#2B3440;stroke-width:1"/>
+<rect x="0" y="130" width="300" height="130" fill="{{c3}}" onClick="{{ t3 }}" style="stroke:#2B3440;stroke-width:1"/>
+<ellipse cx="220" cy="214" rx="62" ry="22" fill="{{c4}}" onClick="{{ t4 }}" style="stroke:#2B3440;stroke-width:1"/>
+<path d="M62 214 L80 146 Q92 136 104 146 L122 214 Z" fill="{{c5}}" onClick="{{ t5 }}" style="stroke:#2B3440;stroke-width:1"/>
+<circle cx="92" cy="127" r="11" fill="{{c5}}" onClick="{{ t5 }}" style="stroke:#2B3440;stroke-width:1"/>
+<path d="M134 128 L134 216" style="stroke:#2B3440;stroke-width:3;stroke-linecap:round;fill:none"/>
+<ellipse cx="170" cy="196" rx="24" ry="14" fill="{{c6}}" onClick="{{ t6 }}" style="stroke:#2B3440;stroke-width:1"/>
+<ellipse cx="176" cy="240" rx="22" ry="12" fill="{{c7}}" onClick="{{ t7 }}" style="stroke:#2B3440;stroke-width:1"/>
+<text x="40" y="49" opacity="{{o0}}" style="pointer-events:none;font-size:14px;font-weight:700;text-anchor:middle;fill:#2B3440;font-family:Inter,sans-serif">1</text>
+<text x="50" y="121" opacity="{{o1}}" style="pointer-events:none;font-size:14px;font-weight:700;text-anchor:middle;fill:#2B3440;font-family:Inter,sans-serif">2</text>
+<text x="236" y="120" opacity="{{o2}}" style="pointer-events:none;font-size:14px;font-weight:700;text-anchor:middle;fill:#2B3440;font-family:Inter,sans-serif">2</text>
+<text x="34" y="190" opacity="{{o3}}" style="pointer-events:none;font-size:14px;font-weight:700;text-anchor:middle;fill:#2B3440;font-family:Inter,sans-serif">3</text>
+<text x="220" y="218" opacity="{{o4}}" style="pointer-events:none;font-size:14px;font-weight:700;text-anchor:middle;fill:#2B3440;font-family:Inter,sans-serif">4</text>
+<text x="92" y="190" opacity="{{o5}}" style="pointer-events:none;font-size:14px;font-weight:700;text-anchor:middle;fill:#2B3440;font-family:Inter,sans-serif">5</text>
+<text x="170" y="200" opacity="{{o6}}" style="pointer-events:none;font-size:14px;font-weight:700;text-anchor:middle;fill:#2B3440;font-family:Inter,sans-serif">6</text>
+<text x="176" y="244" opacity="{{o7}}" style="pointer-events:none;font-size:14px;font-weight:700;text-anchor:middle;fill:#2B3440;font-family:Inter,sans-serif">6</text>
+</svg>
+<sc-for list="{{ areas }}" as="a" hint-placeholder-count="8">
+<button onClick="{{ a.tap }}" disabled="{{ a.dis }}" aria-label="{{ a.label }}" style="position:absolute;left:{{a.left}};top:{{a.top}};width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border-radius:50%;background:{{a.bg}};border:{{a.ring}};animation:{{a.anim}}"></button>
+</sc-for>
+</div>
+</div>
+</div>
+
+<sc-if value="{{ notComplete }}" hint-placeholder-val="{{ true }}">
+<div style="flex:none;padding:12px 16px 28px;display:flex;justify-content:space-between;background:#FAF7F2;border-top:1px solid #E7E1D6">
+<sc-for list="{{ swatches }}" as="sw" hint-placeholder-count="6">
+<button onClick="{{ sw.pick }}" disabled="{{ sw.done }}" aria-pressed="{{ sw.on }}" aria-label="{{ sw.label }}" style="width:48px;height:48px;border-radius:50%;padding:0;font-size:17px;font-weight:600;color:#1F2933;background:{{sw.bg}};border:{{sw.bd}};box-shadow:{{sw.sh}}">{{ sw.n }}</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ complete }}" hint-placeholder-val="{{ false }}">
+<div style="flex:none;padding:12px 16px 28px;display:flex;align-items:center;gap:10px;background:#FAF7F2;border-top:1px solid #E7E1D6">
+<div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:#1D6B66;margin-right:auto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D6B66" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Complete</div>
+<button onClick="{{ openPassage }}" style="height:48px;padding:0 20px;border-radius:24px;border:1.5px solid #1D6B66;background:#fff;color:#1D6B66;font-size:15px;font-weight:600">Passage</button>
+<button onClick="{{ openReflect }}" style="height:48px;padding:0 20px;border-radius:24px;border:0;background:#1D6B66;color:#fff;font-size:15px;font-weight:600">Reflect</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ showCoach }}" hint-placeholder-val="{{ true }}">
+<div role="status" aria-live="polite" style="position:absolute;left:16px;right:16px;bottom:176px;display:flex;justify-content:center;pointer-events:none"><div style="max-width:300px;padding:10px 16px;border-radius:18px;background:#1F2933;color:#fff;font-size:14px;line-height:20px;text-align:center;box-shadow:0 6px 18px rgba(31,41,51,.22)">{{coachText}}</div></div>
+</sc-if>
+
+<sc-if value="{{ showFab }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ showSheet }}" aria-label="{{ fabAria }}" style="position:absolute;right:16px;bottom:104px;height:48px;padding:0 18px 0 14px;border-radius:24px;border:0;background:#1D6B66;color:#fff;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;box-shadow:0 6px 18px rgba(31,41,51,.28);animation:{{fabAnim}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg><span>{{fabText}}</span>
+<sc-if value="{{ unread }}" hint-placeholder-val="{{ false }}"><span style="width:10px;height:10px;border-radius:50%;background:#F3C969"></span></sc-if></button>
+</sc-if>
+
+<sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ isDim }}" hint-placeholder-val="{{ false }}">
+<button aria-label="Hide passage" onClick="{{ hideSheet }}" style="position:absolute;left:0;top:0;right:0;bottom:0;border:0;padding:0;background:rgba(31,41,51,.58);animation:fade .25s ease-out"></button>
+</sc-if>
+<div role="dialog" aria-label="Passage" style="position:absolute;{{sheetPos}};height:{{sheetHpx}};box-sizing:border-box;background:#fff;box-shadow:0 -8px 32px rgba(31,41,51,.22);display:flex;flex-direction:column;animation:up .28s ease-out;transition:height .3s ease">
+<div onPointerDown="{{ pd }}" onPointerUp="{{ pu }}" style="flex:none;height:32px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab"><div style="width:40px;height:4px;border-radius:2px;background:#CFC8B8"></div></div>
+<div style="flex:none;display:flex;align-items:center;gap:6px;padding:0 8px 8px 16px">
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="3">
+<button onClick="{{ c.tap }}" disabled="{{ c.off }}" aria-pressed="{{ c.on }}" aria-label="{{ c.aria }}" style="height:44px;padding:0 14px;border-radius:22px;white-space:nowrap;font-size:14px;font-weight:600;opacity:{{c.op}};color:{{c.color}};background:{{c.bg}};border:1.5px solid {{c.bd}}">{{c.label}}</button>
+</sc-for>
+<button onClick="{{ hideSheet }}" aria-label="Hide passage" style="margin-left:auto;width:44px;height:44px;border:0;border-radius:22px;background:#F1ECE2;padding:0;display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2933" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+
+<div style="flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 20px 8px">
+
+<sc-if value="{{ isSets }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:center;gap:4px;margin:0 -10px 6px">
+<button onClick="{{ prevSet }}" disabled="{{ noPrev }}" aria-label="Previous set" style="width:44px;height:44px;border:0;background:transparent;padding:0;display:flex;align-items:center;justify-content:center;opacity:{{prevOp}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2933" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<div style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;color:#5B6672"><span>{{stepText}}</span>
+<sc-if value="{{ pg.isNew }}" hint-placeholder-val="{{ false }}"><span style="padding:2px 8px;border-radius:10px;background:#FDF1D6;color:#7A4E0B">New</span></sc-if>
+</div>
+<button onClick="{{ nextSet }}" disabled="{{ noNext }}" aria-label="Next set" style="width:44px;height:44px;border:0;background:transparent;padding:0;display:flex;align-items:center;justify-content:center;opacity:{{nextOp}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2933" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<sc-if value="{{ pg.unlocked }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-direction:column;gap:10px">
+<sc-for list="{{ pg.verses }}" as="v" hint-placeholder-count="2">
+<p style="margin:0;font-family:Fraunces,Georgia,serif;font-size:18px;line-height:26px"><span style="font-family:Inter,system-ui,sans-serif;font-size:13px;font-weight:600;color:#1D6B66;margin-right:6px">{{v.n}}</span>{{v.text}}</p>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ pg.locked }}" hint-placeholder-val="{{ false }}">
+<div role="img" aria-label="Locked verses" style="margin-top:8px">
+<div style="height:10px;border-radius:5px;background:#E7E1D6;width:100%"></div>
+<div style="height:10px;border-radius:5px;background:#E7E1D6;width:90%;margin-top:10px"></div>
+<div style="height:10px;border-radius:5px;background:#E7E1D6;width:55%;margin-top:10px"></div>
+</div>
+<div style="display:flex;align-items:center;gap:6px;margin-top:14px;font-size:14px;color:#5B6672"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6672" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>{{pg.needText}}</span></div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ isPassage }}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{ sets }}" as="st" hint-placeholder-count="3">
+<div style="margin-bottom:4px">
+<sc-if value="{{ st.unlocked }}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{ st.verses }}" as="v" hint-placeholder-count="2">
+<p style="margin:0 0 8px;font-family:Fraunces,Georgia,serif;font-size:18px;line-height:26px"><span style="font-family:Inter,system-ui,sans-serif;font-size:13px;font-weight:600;color:#1D6B66;margin-right:6px">{{v.n}}</span>{{v.text}}</p>
+</sc-for>
+</sc-if>
+<sc-if value="{{ st.locked }}" hint-placeholder-val="{{ false }}">
+<div role="img" aria-label="Locked verses">
+<div style="height:10px;border-radius:5px;background:#E7E1D6;width:100%"></div>
+<div style="height:10px;border-radius:5px;background:#E7E1D6;width:80%;margin-top:8px"></div>
+</div>
+<div style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:#5B6672"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5B6672" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>{{st.needText}}</span></div>
+</sc-if>
+</div>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{ isReflect }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:baseline;justify-content:space-between"><div style="font-size:14px;font-weight:600">Observe</div><span style="font-size:13px;color:#5B6672">All optional</span></div>
+<div style="font-size:13px;line-height:19px;color:#5B6672;margin:2px 0 8px">What do you notice? Write as much or as little as you like.</div>
+<textarea aria-label="Observations" placeholder="Your thoughts" style="display:block;width:100%;box-sizing:border-box;height:120px;border:1px solid #D5CEC0;border-radius:12px;padding:12px;font:15px/22px Inter,system-ui,sans-serif;color:#1F2933"></textarea>
+<div style="margin-top:14px;border-top:1px solid #EEE9DF;padding-top:12px;font-size:14px;font-weight:600">Apply</div>
+<button onClick="{{ tApp }}" style="height:44px;border:0;background:transparent;color:#1D6B66;font-size:14px;font-weight:600;padding:0">{{appLabel}}</button>
+<sc-if value="{{ appNote }}" hint-placeholder-val="{{ false }}">
+<textarea aria-label="Application" placeholder="One thing for today?" style="display:block;width:100%;box-sizing:border-box;height:80px;border:1px solid #D5CEC0;border-radius:12px;padding:12px;font:15px/22px Inter,system-ui,sans-serif;color:#1F2933"></textarea>
+</sc-if>
+<div style="margin-top:4px;border-top:1px solid #EEE9DF;padding-top:12px;font-size:14px;font-weight:600">Pray</div>
+<button onClick="{{ tPray }}" style="height:44px;border:0;background:transparent;color:#1D6B66;font-size:14px;font-weight:600;padding:0">{{prayLabel}}</button>
+<sc-if value="{{ prayNote }}" hint-placeholder-val="{{ false }}">
+<textarea aria-label="Prayer" placeholder="Say it in your own words." style="display:block;width:100%;box-sizing:border-box;height:80px;border:1px solid #D5CEC0;border-radius:12px;padding:12px;font:15px/22px Inter,system-ui,sans-serif;color:#1F2933"></textarea>
+</sc-if>
+</sc-if>
+
+</div>
+
+<div style="flex:none;padding:8px 20px 24px">
+<sc-if value="{{ showHint }}" hint-placeholder-val="{{ true }}"><div style="text-align:center;font-size:13px;color:#5B6672;margin-bottom:8px">Swipe down or tap the arrow to keep coloring</div></sc-if>
+<button onClick="{{ primary }}" style="width:100%;height:48px;border-radius:24px;border:0;background:#1D6B66;color:#fff;font-size:15px;font-weight:600">{{closeLabel}}</button>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  tg(k) { return () => this.setState({ [k]: !((this.state || {})[k]) }); }
+  hideSheet() {
+    const s = this.state || {};
+    this.setState({ open: false, hid: true, seen: s.beat || 0 });
+  }
+  giveHint() {
+    const NUM = [1, 2, 2, 3, 4, 5, 6, 6];
+    const s = this.state || {};
+    const f = s.filled || {};
+    const sel = s.sel === undefined ? 1 : s.sel;
+    let t = -1;
+    for (let k = 0; k < 8; k++) if (!f[k] && NUM[k] === sel) { t = k; break; }
+    if (t < 0) for (let k = 0; k < 8; k++) if (!f[k]) { t = k; break; }
+    if (t < 0) return;
+    clearTimeout(this._ht);
+    this.setState({ hint: t });
+    this._ht = setTimeout(() => this.setState({ hint: -1 }), 2200);
+  }
+  tapRegion(i) {
+    const NUM = [1, 2, 2, 3, 4, 5, 6, 6];
+    const s = this.state || {};
+    const f = s.filled || {};
+    if (f[i]) return;
+    const sel = s.sel === undefined ? 1 : s.sel;
+    if (sel !== NUM[i]) { this.setState({ sel: NUM[i], coach: "That is a " + NUM[i] + ". Color " + NUM[i] + " is selected, tap again to fill." }); return; }
+    const nf = Object.assign({}, f, { [i]: true });
+    let r = 0;
+    for (let k = 0; k < 8; k++) if (nf[k]) r++;
+    let ns = 0;
+    if (NUM.some((n, k) => !nf[k] && n === sel)) ns = sel;
+    else { for (let k = 0; k < 8; k++) if (!nf[k]) { ns = NUM[k]; break; } }
+    const b = r >= 8 ? 3 : r >= 5 ? 2 : r >= 2 ? 1 : 0;
+    const u = { filled: nf, sel: ns, coach: "" };
+    if (b > (s.beat || 0)) {
+      u.beat = b; u.open = true; this._t = Date.now();
+      if (r >= 8) { u.tab = "passage"; } else { u.tab = "sets"; u.page = b; }
+    }
+    this.setState(u);
+  }
+  renderVals() {
+    const MODE = "push";
+    const dim = MODE === "dim";
+    const s = this.state || {};
+    const f = s.filled || {};
+    const sel = s.sel === undefined ? 1 : s.sel;
+    const R = [
+      { num: 1, x: 40, y: 49 }, { num: 2, x: 50, y: 121 }, { num: 2, x: 236, y: 120 }, { num: 3, x: 34, y: 190 },
+      { num: 4, x: 220, y: 218 }, { num: 5, x: 92, y: 190 }, { num: 6, x: 170, y: 200 }, { num: 6, x: 176, y: 244 }
+    ];
+    const PAL = { 1: "#9CC9E8", 2: "#86BE7C", 3: "#CFE08F", 4: "#5FA8D3", 5: "#D39A66", 6: "#CFC8B8" };
+    const TH = [2, 5, 8];
+    const V = [
+      "The LORD is my shepherd; I shall not want.",
+      "He makes me lie down in green pastures; He leads me beside quiet waters.",
+      "He restores my soul; He guides me in the paths of righteousness for the sake of His name.",
+      "Even though I walk through the valley of the shadow of death, I will fear no evil, for You are with me; Your rod and Your staff, they comfort me.",
+      "You prepare a table before me in the presence of my enemies. You anoint my head with oil; my cup overflows.",
+      "Surely goodness and mercy will follow me all the days of my life, and I will dwell in the house of the LORD forever."
+    ];
+    let r = 0;
+    const rem = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+    R.forEach((q, i) => { if (f[i]) r++; else rem[q.num]++; });
+    const complete = r >= 8;
+    const beat = s.beat || 0;
+    const open = !!s.open;
+    const tab = s.tab || "sets";
+    const page = s.page || 1;
+    const seen = s.seen || 0;
+    const o = {};
+    R.forEach((q, i) => { o["c" + i] = f[i] ? PAL[q.num] : "#FBF9F4"; o["o" + i] = f[i] ? 0 : 1; });
+
+    const H = (tab === "reflect" || (tab === "passage" && complete)) ? 520 : 420;
+    const artPad = open && !dim ? (H - 88) : 0;
+    const avail = 668 - artPad;
+    const artScale = Math.min(1, (avail - 16) / 311);
+
+    const pi = Math.min(Math.max(page, 1), 3);
+    const unlocked = beat >= pi;
+    const need = TH[pi - 1] - r;
+    const pd = (e) => {
+      this._sy = e.clientY;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {}
+    };
+    const pu = (e) => {
+      if (this._sy != null && e.clientY - this._sy > 36) this.hideSheet();
+      this._sy = null;
+    };
+    const unread = beat > seen;
+    const coachText = s.coach !== undefined ? s.coach : "Pick a color below, then tap its number on the picture.";
+    const mk = (i) => ({ n: i + 1, text: V[i] });
+    const setTab = (t) => () => this.setState({ tab: t });
+    let closeLabel = "Keep coloring", primary = () => { if (Date.now() - (this._t || 0) < 700) return; this.hideSheet(); };
+    if (tab === "reflect") { closeLabel = "Done"; }
+    else if (complete && tab === "sets") { closeLabel = "Read the full passage"; primary = setTab("passage"); }
+    else if (complete) { closeLabel = "Continue to Reflect"; primary = setTab("reflect"); }
+
+    return Object.assign(o, {
+      regions: r,
+      pctW: Math.round(r / 8 * 100) + "%",
+      d1: r >= 2 ? "#D9A441" : "#CFC8B8",
+      d2: r >= 5 ? "#D9A441" : "#CFC8B8",
+      d3: r >= 8 ? "#D9A441" : "#CFC8B8",
+      artPad: artPad + "px",
+      artScale: artScale.toFixed(3),
+      areas: R.map((q, i) => ({
+        left: (q.x / 300 * 100).toFixed(2) + "%",
+        top: ((q.y - 4) / 260 * 100).toFixed(2) + "%",
+        dis: !!f[i],
+        bg: s.hint === i ? "rgba(217,164,65,.28)" : "transparent",
+        ring: s.hint === i ? "3px solid #D9A441" : "2px solid transparent",
+        anim: s.hint === i ? "hintfade 2.2s ease-out forwards" : "none",
+        label: "Area " + (i + 1) + ", number " + q.num + (f[i] ? ", done" : ""),
+        tap: () => this.tapRegion(i)
+      })),
+      swatches: [1, 2, 3, 4, 5, 6].map((n) => {
+        const done = rem[n] === 0;
+        const on = sel === n && !done;
+        return {
+          n: n, done: done, on: on,
+          bg: done ? PAL[n] : "#FFFFFF",
+          bd: on ? "3px solid #1D6B66" : "1.5px solid #2B3440",
+          sh: on ? "0 0 0 4px rgba(29,107,102,.22)" : "none",
+          label: "Color " + n + (done ? ", done" : ", " + rem[n] + " left"),
+          pick: () => this.setState({ sel: n })
+        };
+      }),
+      complete: complete, notComplete: !complete,
+      openPassage: () => this.setState({ open: true, tab: "passage" }),
+      openReflect: () => this.setState({ open: true, tab: "reflect" }),
+      showFab: !open && !complete,
+      showHelp: !complete,
+      giveHint: () => this.giveHint(),
+      showCoach: !open && !complete && !!coachText,
+      coachText: coachText,
+      t0: () => this.tapRegion(0), t1: () => this.tapRegion(1), t2: () => this.tapRegion(2), t3: () => this.tapRegion(3),
+      t4: () => this.tapRegion(4), t5: () => this.tapRegion(5), t6: () => this.tapRegion(6), t7: () => this.tapRegion(7),
+      unread: unread,
+      fabText: unread ? "New verses" : "Passage",
+      fabAria: unread ? "Open passage, new verses" : "Open passage",
+      fabAnim: unread ? "ping 1.6s ease-out infinite" : "none",
+      showSheet: () => {
+        const b = (this.state || {}).beat || 0;
+        this.setState({ open: true, tab: "sets", page: Math.max(1, Math.min(b, 3)) });
+      },
+      hideSheet: () => this.hideSheet(),
+      sheetOpen: open,
+      isDim: dim,
+      sheetPos: dim ? "left:12px;right:12px;bottom:24px;border-radius:24px" : "left:0;right:0;bottom:0;border-radius:24px 24px 0 0",
+      sheetHpx: H + "px",
+      pd: pd, pu: pu,
+      chips: [["sets", "Latest"], ["passage", "Passage"], ["reflect", "Reflect"]].map((t) => {
+        const on = tab === t[0];
+        const off = t[0] === "reflect" && !complete;
+        return {
+          label: t[1], on: on, off: off,
+          op: off ? 0.55 : 1,
+          color: on ? "#FFFFFF" : "#1F2933",
+          bg: on ? "#1D6B66" : "#FFFFFF",
+          bd: on ? "#1D6B66" : "#D5CEC0",
+          aria: t[1] + (off ? ", unlocks when you finish" : ""),
+          tap: setTab(t[0])
+        };
+      }),
+      isSets: tab === "sets", isPassage: tab === "passage", isReflect: tab === "reflect",
+      stepText: "Verses " + (2 * pi - 1) + "-" + (2 * pi) + " · Set " + pi + " of 3",
+      prevSet: () => this.setState({ page: Math.max(1, pi - 1) }),
+      nextSet: () => this.setState({ page: Math.min(3, pi + 1) }),
+      noPrev: pi <= 1, noNext: pi >= 3,
+      prevOp: pi <= 1 ? 0.35 : 1, nextOp: pi >= 3 ? 0.35 : 1,
+      pg: {
+        unlocked: unlocked, locked: !unlocked,
+        isNew: unlocked && pi > seen,
+        verses: unlocked ? [{ n: 2 * pi - 1, text: V[2 * pi - 2] }, { n: 2 * pi, text: V[2 * pi - 1] }] : [],
+        needText: "Color " + need + " more " + (need === 1 ? "area" : "areas") + " to unlock"
+      },
+      sets: [0, 1, 2].map((k) => {
+        const un = beat > k;
+        const nd = TH[k] - r;
+        return {
+          unlocked: un, locked: !un,
+          verses: un ? [mk(2 * k), mk(2 * k + 1)] : [],
+          needText: "Color " + nd + " more " + (nd === 1 ? "area" : "areas") + " to unlock"
+        };
+      }),
+      tApp: this.tg("appNote"), appNote: !!s.appNote, appLabel: s.appNote ? "Hide" : "Add a line",
+      tPray: this.tg("prayNote"), prayNote: !!s.prayNote, prayLabel: s.prayNote ? "Hide" : "Add a line",
+      showHint: !s.hid && !complete && tab !== "reflect",
+      closeLabel: closeLabel,
+      primary: primary
+    });
+  }
+}
+</script>
+</body>
+</html>

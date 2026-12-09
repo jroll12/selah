@@ -1,0 +1,17 @@
+{
+  "regions": 371,
+  "colors": 71,
+  "regions_per_color_min_median_max": [
+    1,
+    4,
+    29
+  ],
+  "inradius_px_min_p10_median_p90": [
+    4.0,
+    8.0,
+    15.0,
+    29.8
+  ],
+  "regions_with_inradius_under_7px": 26,
+  "json_kb": 107.1
+}
