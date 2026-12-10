@@ -39,7 +39,7 @@ The web preview does not show native performance, haptics, native VoiceOver and 
    ```
 
 2. Create `content/<id>.json` with the passage fields (see `content/psalm-23.json`), copy `palette` and `regions` from the pipeline output, and add the verse `sets`. The last set unlocks at 100.
-3. Run `npm run validate-content`. It checks: 60 to 80 colors, 250 to 500 regions, every region number in the palette and every color used, every label inside its region, set percents going up to 100.
+3. Run `npm run validate-content`. It checks: 20 to 80 colors, 80 to 500 regions, every region number in the palette and every color used, every label inside its region, set percents going up to 100.
 
 Every top-level JSON file in `content/` is loaded as a passage. No code change is needed.
 

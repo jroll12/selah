@@ -18,10 +18,10 @@ describe('content validator', () => {
     expect(errors.some((e) => pattern.test(e))).toBe(true);
   };
 
-  it('fails when the palette has fewer than 60 colors', () => {
+  it('fails when the palette has fewer than 20 colors', () => {
     const p = base();
-    p.palette = p.palette.slice(0, 59);
-    failsWith(p, /palette has 59 colors/);
+    p.palette = p.palette.slice(0, 19);
+    failsWith(p, /palette has 19 colors/);
   });
 
   it('fails when the palette has more than 80 colors', () => {
@@ -30,10 +30,10 @@ describe('content validator', () => {
     failsWith(p, /palette has 81 colors/);
   });
 
-  it('fails when there are fewer than 250 regions', () => {
+  it('fails when there are fewer than 80 regions', () => {
     const p = base();
-    p.regions = p.regions.slice(0, 249);
-    failsWith(p, /there are 249 regions/);
+    p.regions = p.regions.slice(0, 79);
+    failsWith(p, /there are 79 regions/);
   });
 
   it('fails when a region number is not in the palette', () => {

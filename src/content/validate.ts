@@ -4,9 +4,9 @@ import { parsePathRings } from '../geometry/polygon.ts';
 import type { PassageV2 } from './schema.ts';
 
 const LIMITS = {
-  paletteMin: 60,
+  paletteMin: 20,
   paletteMax: 80,
-  regionsMin: 250,
+  regionsMin: 80,
   regionsMax: 500,
 } as const;
 
