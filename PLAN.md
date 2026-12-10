@@ -27,15 +27,17 @@ Source of truth is `PROMPT.md`. This file records the approved M0 plan and the d
 ## Folder structure
 
 ```
-app/                  Expo Router: _layout, index (Library), passage/[id], settings
+src/app/              Expo Router: _layout, index (Library), passage/[id], settings
 src/content/          schema, registry (require.context over content/*.json), load, validate
 src/geometry/         polygon, hitTest, viewport (pure)
-src/game/             progress, unlock, hint, replay, numberStyle, a11ySummary, shareText (pure)
+src/game/             progress, unlock, hint, replay, numberStyle, tapSequence, sheet, shareText,
+                      copy (status, hint and canvas summary text) (pure)
 src/store/            progress (persisted), settings (persisted), session (memory only)
 src/theme/            tokens, ThemeProvider, contrast
 src/render/           paths (Skia path cache), basePicture, layout contract
-src/features/         coloring, sheet, library, completion, dev
-src/ui/               shared kit (M3)
+src/features/         coloring (canvas, palette, replay), sheet (verses, tabs, Passage button),
+                      library (hero, rows, thumbnails), completion (modal, share, save, print), dev
+src/ui/               shared kit: Txt, Button, IconButton, Icon, ModalShell, StatusLine, focus
 content/              passages (one JSON file per passage), previews, source
 tools/                art pipeline (Python, unchanged)
 scripts/              validate-content.ts (Node 22 type stripping)

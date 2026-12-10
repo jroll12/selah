@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+.expo
+design
+tools
+content
+package-lock.json
+PROMPT.md
+.claude
+dist-*
