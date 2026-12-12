@@ -46,3 +46,7 @@ public/canvaskit.wasm
 # Agent worktrees and local web check builds
 .claude/worktrees/
 dist-*/
+
+# Usability test run output (screenshots, browser state)
+ut/shots/
+ut/profiles/
