@@ -80,11 +80,23 @@ describe('unread state', () => {
   });
 
   it('labels the floating button', () => {
-    expect(floatingLabel(false)).toEqual({ text: 'Passage', a11y: 'Open passage' });
+    expect(floatingLabel(false)).toEqual({ text: 'Passage', meter: null, a11y: 'Open passage' });
     expect(floatingLabel(true)).toEqual({
       text: 'New verses',
+      meter: null,
       a11y: 'Open passage, new verses',
     });
+  });
+
+  it('shows how far the next verse is while nothing is unread', () => {
+    expect(floatingLabel(false, 12)).toEqual({
+      text: 'Passage',
+      meter: 'Next verse in 12 areas',
+      a11y: 'Open passage. Next verse in 12 areas',
+    });
+    expect(floatingLabel(false, 1).meter).toBe('Next verse in 1 area');
+    // Unread verses win: the meter waits until they are seen.
+    expect(floatingLabel(true, 12).meter).toBeNull();
   });
 });
 

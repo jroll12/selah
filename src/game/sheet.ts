@@ -63,10 +63,18 @@ export function hasUnread(seenSetIndex: number, unlockedCount: number): boolean 
   return unlockedCount - 1 > seenSetIndex;
 }
 
-export function floatingLabel(unread: boolean): { text: string; a11y: string } {
-  return unread
-    ? { text: 'New verses', a11y: 'Open passage, new verses' }
-    : { text: 'Passage', a11y: 'Open passage' };
+/**
+ * Words on the floating button. untilNext is the number of areas before the next verse
+ * unlocks (0 when every verse is out); it shows as a second line while nothing is unread.
+ */
+export function floatingLabel(
+  unread: boolean,
+  untilNext = 0,
+): { text: string; meter: string | null; a11y: string } {
+  if (unread) return { text: 'New verses', meter: null, a11y: 'Open passage, new verses' };
+  if (untilNext <= 0) return { text: 'Passage', meter: null, a11y: 'Open passage' };
+  const meter = `Next verse in ${untilNext} ${untilNext === 1 ? 'area' : 'areas'}`;
+  return { text: 'Passage', meter, a11y: `Open passage. ${meter}` };
 }
 
 /** Keeps the Latest page inside the set list. */

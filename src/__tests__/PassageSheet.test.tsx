@@ -88,7 +88,8 @@ beforeEach(() => {
 describe('PassageSheet', () => {
   it('shows only the floating Passage button when hidden', async () => {
     await setup(0);
-    expect(screen.getByRole('button', { name: 'Open passage' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open passage. Next verse in 1 area' })).toBeTruthy();
+    expect(screen.getByText('Next verse in 1 area')).toBeTruthy();
     expect(screen.queryByText('Keep coloring')).toBeNull();
   });
 
@@ -110,7 +111,9 @@ describe('PassageSheet', () => {
     await setup(2);
     await fireEvent.press(screen.getByRole('button', { name: 'Open passage, new verses' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Hide passage' }));
-    expect(screen.getByRole('button', { name: 'Open passage' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open passage. Next verse in 2 areas' }),
+    ).toBeTruthy();
   });
 
   it('steps through sets and shows skeleton text for a locked set', async () => {
@@ -181,7 +184,7 @@ describe('PassageSheet', () => {
   it('saves reflection text and offers Share only once something is written', async () => {
     const { lp } = await setup(4, true);
     await act(async () => useSession.getState().openSheet('reflect'));
-    expect(screen.queryByText('Share my reflection')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share my reflection' })).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Observe'), 'Rest');
     expect(useProgress.getState().byPassage[lp.passage.id]!.reflection.observe).toBe('Rest');
     await fireEvent.press(screen.getByRole('button', { name: 'Share my reflection' }));

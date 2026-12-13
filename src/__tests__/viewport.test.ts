@@ -1,6 +1,7 @@
 import {
   clampViewport,
   doubleTapTarget,
+  firstViewZoom,
   fitScale,
   fitViewport,
   panBy,
@@ -19,6 +20,18 @@ describe('viewport', () => {
     const t = toTransform(fitViewport(puzzle), canvas, puzzle);
     expect(puzzleToScreen(t, 0, 0)).toEqual({ x: 0, y: 0 });
     expect(puzzleToScreen(t, 1200, 1000).x).toBeCloseTo(360);
+  });
+
+  it('opens a fresh drawing zoomed to cover the canvas, between 1.5 and 3', () => {
+    // A tall phone card (366 x 654) and a 1200 x 1000 puzzle: cover / fit is about 2.1.
+    expect(firstViewZoom({ width: 366, height: 654 }, puzzle)).toBeCloseTo(
+      654 / 1000 / (366 / 1200),
+    );
+    // Same aspect as the puzzle: cover equals fit, so the floor of 1.5 applies.
+    expect(firstViewZoom(canvas, puzzle)).toBe(1.5);
+    // A very thin canvas: capped at 3.
+    expect(firstViewZoom({ width: 100, height: 900 }, puzzle)).toBe(3);
+    expect(firstViewZoom({ width: 0, height: 0 }, puzzle)).toBe(1);
   });
 
   it('clamps zoom between 1 and 8', () => {

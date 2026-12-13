@@ -29,7 +29,7 @@ describe('progress store', () => {
     expect(p.viewport.zoom).toBe(1);
   });
 
-  it('reports set unlocks at 45, 104, 171, 238, 305 and 371 fills and completion on the last fill', () => {
+  it('reports set unlocks at 19, 90, 160, 231, 301 and 371 fills and completion on the last fill', () => {
     const unlocks: [number, number][] = [];
     let completedAt = -1;
     regionsOfColorFirst().forEach((region, k) => {
@@ -39,17 +39,18 @@ describe('progress store', () => {
       if (r.completed) completedAt = k + 1;
     });
     expect(unlocks).toEqual([
-      [45, 0],
-      [104, 1],
-      [171, 2],
-      [238, 3],
-      [305, 4],
+      [19, 0],
+      [90, 1],
+      [160, 2],
+      [231, 3],
+      [301, 4],
       [371, 5],
     ]);
     expect(completedAt).toBe(371);
     const p = useProgress.getState().byPassage[id]!;
     expect(p.order).toHaveLength(371);
     expect(p.completedAt).not.toBeNull();
+    expect(typeof p.lastFillAt).toBe('number');
   });
 
   it('resets fills but keeps the reflection when the passage art changes', () => {

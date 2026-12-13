@@ -28,7 +28,9 @@ import { DEV_MENU_ENABLED } from '@/features/dev/flags';
 import { FrameMeter } from '@/features/dev/FrameMeter';
 import { PassageSheet } from '@/features/sheet/PassageSheet';
 import {
+  colorDoneMessage,
   filledAnnouncement,
+  firstFillMessage,
   FIRST_RUN_STATUS,
   hintAnnouncement,
   puzzleSummary,
@@ -36,9 +38,9 @@ import {
   wrongColorMessage,
 } from '@/game/copy';
 import { HINT_MS, hintZoom, pickHintRegion } from '@/game/hint';
-import { percentFilled } from '@/game/progress';
+import { percentText, percentWords } from '@/game/progress';
 import { resolveTap, topmostRegionAt } from '@/geometry/hitTest';
-import { fitViewport, type Viewport } from '@/geometry/viewport';
+import { firstViewZoom, fitViewport, type Viewport } from '@/geometry/viewport';
 import { filledFromOrder } from '@/render/basePicture';
 import { artInset, PlayLayoutContext, type PlayLayout } from '@/render/layout';
 import { useProgress } from '@/store/progress';
@@ -46,11 +48,13 @@ import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { art, radii } from '@/theme/tokens';
+import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { IconButton } from '@/ui/IconButton';
 import { goBack } from '@/ui/goBack';
 import { StatusLine } from '@/ui/StatusLine';
 import { Txt } from '@/ui/Txt';
+import { keepRange } from '@/ui/noBreak';
 
 export default function PassageRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -91,7 +95,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
   const hintRegion = useSession((s) => s.hintRegion);
 
   const canvas = useRef<PuzzleCanvasHandle>(null);
-  const lastSwitch = useRef<{ prev: number; t: number } | null>(null);
+  const lastSwitch = useRef<{ prev: number } | null>(null);
   const [devOpen, setDevOpen] = useState(false);
   const [meterOn, setMeterOn] = useState(false);
 
@@ -114,7 +118,9 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
 
   const selected = progress?.selected ?? null;
   const complete = derived ? derived.filledCount === g.count : false;
-  const pct = derived ? percentFilled(derived.filledCount, g.count) : 0;
+  const filledSoFar = derived?.filledCount ?? 0;
+  const pctText = percentText(filledSoFar, g.count);
+  const pctWords = percentWords(filledSoFar, g.count);
   const fit = useMemo(() => fitViewport({ width: g.width, height: g.height }), [g]);
 
   // Completion: zoom back to fit, replay the user's fills, then open the modal.
@@ -151,9 +157,14 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
       const result = useProgress.getState().fill(lp, region);
       if (!result.changed) return result;
       haptic();
+      const firstEver = !useSettings.getState().hasFilledOnce;
       useSettings.getState().markFilledOnce();
       const session = useSession.getState();
-      session.setCoach(null);
+      const n = g.n[region]!;
+      const left = useProgress.getState().derived[id]?.remaining[n] ?? 0;
+      session.setCoach(
+        firstEver ? firstFillMessage(n, left) : result.colorDone ? colorDoneMessage(n) : null,
+      );
       if (result.completed) {
         playCompletion();
       } else if (result.unlockedSet !== null) {
@@ -162,7 +173,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
       }
       return result;
     },
-    [lp, playCompletion],
+    [g, id, lp, playCompletion],
   );
 
   // Regions the last tap touched: the one it acted on and the one under the finger.
@@ -182,11 +193,11 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
       }
       const res = resolveTap(lp.geometry, d.filled, p.selected, x, y, scale);
       lastTapRegions.current = res.kind === 'none' ? [top] : [top, res.region];
+      lastSwitch.current = null;
       if (res.kind === 'fill') {
-        lastSwitch.current = null;
         fillRegion(res.region);
       } else if (res.kind === 'select') {
-        lastSwitch.current = { prev: p.selected, t: Date.now() };
+        lastSwitch.current = { prev: p.selected };
         state.select(id, res.n);
         useSession.getState().setCoach(wrongColorMessage(res.n));
       }
@@ -194,10 +205,11 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
     [fillRegion, id, lp],
   );
 
-  // The second tap of a double tap zooms; undo a color switch the first tap made.
+  // The second tap of a double tap zooms; undo a color switch the first tap made. Only a
+  // double tap can reach here, and every other tap clears lastSwitch, so no clock check.
   const onDoubleTap = useCallback(() => {
     const s = lastSwitch.current;
-    if (s && Date.now() - s.t < 400) {
+    if (s) {
       useProgress.getState().select(id, s.prev);
       useSession.getState().setCoach(null);
     }
@@ -249,26 +261,56 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
 
   const onFit = useCallback(() => canvas.current?.animateTo(fit), [fit]);
 
+  // First view of a fresh drawing: zoom in on the selected color's nearest area so numbers are
+  // readable before the first tap. Only when nothing is filled and the view is still at fit.
+  const onFirstLayout = useCallback(() => {
+    const state = useProgress.getState();
+    const p = state.byPassage[id];
+    const d = state.derived[id];
+    const c = canvas.current;
+    if (!p || !d || !c || d.filledCount > 0 || p.viewport.zoom !== 1) return;
+    const target = pickHintRegion(g, d.filled, d.remaining, p.selected, g.width / 2, g.height / 2);
+    if (!target) return;
+    const zoom = firstViewZoom(c.getCanvasSize(), { width: g.width, height: g.height });
+    c.animateTo({ zoom, cx: g.labelX[target.region]!, cy: g.labelY[target.region]! });
+  }, [g, id]);
+
   // Screen reader: "Fill next area" fills one unfilled region of the selected color.
+  const fillNext = useCallback(() => {
+    const state = useProgress.getState();
+    const p = state.byPassage[id];
+    const d = state.derived[id];
+    if (!p || !d) return;
+    const v = p.viewport;
+    const target = pickHintRegion(g, d.filled, d.remaining, p.selected, v.cx, v.cy);
+    if (!target) return;
+    if (target.n !== p.selected) state.select(id, target.n);
+    fillRegion(target.region);
+    const after = useProgress.getState().derived[id]!;
+    const line = filledAnnouncement(target.n, after.remaining[target.n] ?? 0);
+    // Web has no announce API; the status line is a polite live region, so say it there.
+    if (Platform.OS === 'web') useSession.getState().setCoach(line);
+    else AccessibilityInfo.announceForAccessibility(line);
+  }, [fillRegion, g, id]);
   const onAccessibilityAction = useCallback(
     (e: AccessibilityActionEvent) => {
-      if (e.nativeEvent.actionName !== 'fillNext') return;
-      const state = useProgress.getState();
-      const p = state.byPassage[id];
-      const d = state.derived[id];
-      if (!p || !d) return;
-      const v = p.viewport;
-      const target = pickHintRegion(g, d.filled, d.remaining, p.selected, v.cx, v.cy);
-      if (!target) return;
-      if (target.n !== p.selected) state.select(id, target.n);
-      fillRegion(target.region);
-      const after = useProgress.getState().derived[id]!;
-      AccessibilityInfo.announceForAccessibility(
-        filledAnnouncement(target.n, after.remaining[target.n] ?? 0),
-      );
+      if (e.nativeEvent.actionName === 'fillNext') fillNext();
     },
-    [fillRegion, g, id],
+    [fillNext],
   );
+  // Keyboard (web): the picture is a Tab stop; Enter or Space fills the next area.
+  const artKeyProps =
+    Platform.OS === 'web' && !complete
+      ? {
+          tabIndex: 0 as const,
+          'aria-keyshortcuts': 'Enter Space',
+          onKeyDown: (e: { key?: string; preventDefault?(): void }) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault?.();
+            if (!useSession.getState().replaying) fillNext();
+          },
+        }
+      : null;
 
   if (!progress || !derived) return null;
 
@@ -278,7 +320,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
   const remainingSelected = selected !== null ? (derived.remaining[selected] ?? 0) : 0;
   const summary = puzzleSummary(
     lp.passage.title,
-    pct,
+    pctWords,
     complete ? null : selected,
     remainingSelected,
   );
@@ -294,24 +336,29 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
           </View>
           <View style={styles.titleBox}>
             <Txt variant="heading" numberOfLines={1} accessibilityRole="header">
-              {lp.passage.title}
+              {keepRange(lp.passage.title)}
             </Txt>
-            <Txt variant="small" color="muted" accessibilityLabel={`${pct} percent colored`}>
-              {pct}%
+            <Txt variant="small" color="muted" accessibilityLabel={`${pctWords} colored`}>
+              {pctText}
             </Txt>
           </View>
           <View style={[styles.side, styles.sideEnd]}>
             {complete ? (
               <IconButton
-                accessibilityLabel="Open completed drawing"
+                accessibilityLabel="Save, share or print your drawing"
+                caption="Save"
                 disabled={replayPending}
                 onPress={() => useSession.getState().setModal('complete')}
               >
-                <Icon name="download" color={colors.text} />
+                <Icon name="download" size={20} color={colors.text} />
               </IconButton>
             ) : (
-              <IconButton accessibilityLabel="Show me one number" onPress={onHint}>
-                <Icon name="magnifier" color={colors.text} />
+              <IconButton
+                accessibilityLabel="Hint: show me one number"
+                caption="Hint"
+                onPress={onHint}
+              >
+                <Icon name="magnifier" size={20} color={colors.text} />
               </IconButton>
             )}
             {DEV_MENU_ENABLED && (
@@ -331,6 +378,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
           accessibilityLabel={summary}
           accessibilityActions={complete ? [] : [{ name: 'fillNext', label: 'Fill next area' }]}
           onAccessibilityAction={onAccessibilityAction}
+          {...artKeyProps}
         >
           <PuzzleCanvas
             ref={canvas}
@@ -342,6 +390,7 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
             onTapPuzzle={onTapPuzzle}
             onDoubleTap={onDoubleTap}
             onViewportSettled={onViewportSettled}
+            onFirstLayout={onFirstLayout}
             hintRegion={replaying ? null : hintRegion}
             outlines={!replaying}
             hideNumbers={replaying}
@@ -362,12 +411,18 @@ function Drawing({ lp }: { lp: LoadedPassage }) {
             </View>
           )}
           {replaying && (
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              accessibilityRole="button"
-              accessibilityLabel="Skip replay"
-              onPress={replay.skip}
-            />
+            <>
+              {/* Tapping the picture also skips; the visible button says so. */}
+              <Pressable
+                style={StyleSheet.absoluteFill}
+                accessible={false}
+                importantForAccessibility="no"
+                onPress={replay.skip}
+              />
+              <View style={styles.skipBox} pointerEvents="box-none">
+                <Button label="Skip replay" kind="secondary" onPress={replay.skip} />
+              </View>
+            </>
           )}
           {meterOn && <FrameMeter />}
         </Animated.View>
@@ -418,6 +473,7 @@ const styles = StyleSheet.create({
   titleBox: { flex: 1, alignItems: 'center' },
   side: { width: 96, flexDirection: 'row', alignItems: 'center' },
   sideEnd: { justifyContent: 'flex-end' },
+  skipBox: { position: 'absolute', left: 0, right: 0, top: 12, alignItems: 'center' },
   artCard: {
     flex: 1,
     marginHorizontal: 12,

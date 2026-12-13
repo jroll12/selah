@@ -4,9 +4,19 @@ import { radii } from '@/theme/tokens';
 import { Txt } from '@/ui/Txt';
 import { heroAria, heroCta, heroMeta, type LibraryEntry } from './sections';
 import { Thumbnail } from './Thumbnail';
+import { keepRange } from '@/ui/noBreak';
 
 /** Progress bar with a text value beside it, so state is never color alone. */
-function ProgressBar({ percent, label }: { percent: number; label: string }) {
+function ProgressBar({
+  percent,
+  started,
+  label,
+}: {
+  percent: number;
+  started: boolean;
+  label: string;
+}) {
+  const shown = started && percent === 0 ? 1 : percent;
   const { colors } = useTheme();
   return (
     <View style={styles.progressRow}>
@@ -17,12 +27,12 @@ function ProgressBar({ percent, label }: { percent: number; label: string }) {
         style={[styles.track, { backgroundColor: colors.line }]}
       >
         <View
-          style={[styles.fill, { backgroundColor: colors.primary, width: `${percent}%` }]}
+          style={[styles.fill, { backgroundColor: colors.primary, width: `${shown}%` }]}
           importantForAccessibility="no-hide-descendants"
         />
       </View>
       <Txt variant="small" color="muted" importantForAccessibility="no-hide-descendants">
-        {percent}%
+        {started && percent === 0 ? '<1%' : `${percent}%`}
       </Txt>
     </View>
   );
@@ -60,11 +70,11 @@ export function HeroCard({
       <View style={styles.titleRow}>
         <View style={styles.titleText}>
           <Txt variant="title" accessibilityRole="header">
-            {item.title}
+            {keepRange(item.title)}
           </Txt>
           {item.reference !== item.title && (
             <Txt variant="small" color="muted">
-              {item.reference}
+              {keepRange(item.reference)}
             </Txt>
           )}
           <Txt variant="small" color="muted">
@@ -77,7 +87,15 @@ export function HeroCard({
           </Txt>
         </View>
       </View>
-      <ProgressBar percent={item.percent} label={`${item.percent} percent colored`} />
+      <ProgressBar
+        percent={item.percent}
+        started={item.started}
+        label={
+          item.started && item.percent === 0
+            ? 'less than 1 percent colored'
+            : `${item.percent} percent colored`
+        }
+      />
     </Pressable>
   );
 }

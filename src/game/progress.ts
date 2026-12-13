@@ -44,6 +44,18 @@ export function percentFilled(filledCount: number, total: number): number {
   return Math.floor((filledCount * 100) / total);
 }
 
+/** Percent for display. After the first fill it never shows 0%: under 1% reads "<1%". */
+export function percentText(filledCount: number, total: number): string {
+  const pct = percentFilled(filledCount, total);
+  return pct === 0 && filledCount > 0 ? '<1%' : `${pct}%`;
+}
+
+/** percentText for screen readers, e.g. "less than 1 percent" or "34 percent". */
+export function percentWords(filledCount: number, total: number): string {
+  const pct = percentFilled(filledCount, total);
+  return pct === 0 && filledCount > 0 ? 'less than 1 percent' : `${pct} percent`;
+}
+
 /**
  * Selection after a fill: keep the current color while it has unfilled regions,
  * otherwise move to the next higher unfinished number, wrapping to the lowest.

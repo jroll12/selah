@@ -10,11 +10,12 @@ export function wrongColorMessage(n: number): string {
 /** Screen reader summary of the puzzle canvas. */
 export function puzzleSummary(
   title: string,
-  percent: number,
+  percent: number | string,
   selected: number | null,
   remainingInSelected: number,
 ): string {
-  const base = `${title}, ${percent} percent colored`;
+  const words = typeof percent === 'number' ? `${percent} percent` : percent;
+  const base = `${title}, ${words} colored`;
   if (selected === null) return `${base}, complete`;
   const areas = `${remainingInSelected} ${remainingInSelected === 1 ? 'area' : 'areas'} left in this color`;
   return `${base}, color ${selected} selected, ${areas}`;
@@ -25,7 +26,19 @@ export function filledAnnouncement(n: number, remainingInColor: number): string 
   return `Filled an area with color ${n}. ${remainingInColor} left in this color.`;
 }
 
-export const REPLAY_STATUS = 'Replaying your drawing. Tap the picture to skip.';
+/** Shown once, after the very first fill, so the first success is not missed. */
+export function firstFillMessage(n: number, remainingInColor: number): string {
+  if (remainingInColor === 0) return `Colored. Color ${n} is finished.`;
+  const areas = `${remainingInColor} ${remainingInColor === 1 ? 'area' : 'areas'}`;
+  return `Colored. ${areas} of color ${n} to go.`;
+}
+
+/** Shown when the last area of a color is filled, as the swatch leaves the tray. */
+export function colorDoneMessage(n: number): string {
+  return `Color ${n} is finished.`;
+}
+
+export const REPLAY_STATUS = 'Replaying your drawing.';
 
 /** Screen reader line after "Show me one number". */
 export function hintAnnouncement(n: number): string {

@@ -18,7 +18,7 @@ export default function Library() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
-  const { hero, popular, newest, completed } = useLibrary();
+  const { hero, seasonal, popular, newest, completed } = useLibrary();
   const heroWidth = Math.min(width - 40, 480);
 
   return (
@@ -33,12 +33,19 @@ export default function Library() {
         <Txt variant="wordmark" accessibilityRole="header">
           Selah
         </Txt>
-        <IconButton accessibilityLabel="Settings" onPress={() => router.push('/settings')}>
-          <Icon name="gear" color={colors.text} />
+        <IconButton
+          accessibilityLabel="Settings"
+          caption="Settings"
+          onPress={() => router.push('/settings')}
+        >
+          <Icon name="settings" size={20} color={colors.text} />
         </IconButton>
       </View>
 
       {hero && <HeroCard entry={hero} width={heroWidth} onOpen={openPassage} />}
+      {seasonal.map((row) => (
+        <SectionRow key={row.title} title={row.title} entries={row.entries} onOpen={openPassage} />
+      ))}
       {popular.length > 0 && <SectionRow title="Popular" entries={popular} onOpen={openPassage} />}
       {newest.length > 0 && <SectionRow title="New" entries={newest} onOpen={openPassage} />}
       {completed.length > 0 && (

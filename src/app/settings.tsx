@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSettings, type ThemePreference } from '@/store/settings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -10,8 +10,8 @@ import { Txt } from '@/ui/Txt';
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'Match system' },
-  { value: 'light', label: 'Evensong Light' },
-  { value: 'dark', label: 'Evensong' },
+  { value: 'light', label: 'Evensong (light)' },
+  { value: 'dark', label: 'Evensong (dark)' },
 ];
 
 export default function Settings() {
@@ -64,20 +64,35 @@ export default function Settings() {
         Coloring
       </Txt>
       <View style={[styles.group, { borderColor: colors.line, backgroundColor: colors.surface }]}>
-        <View style={styles.row}>
+        <Pressable
+          accessibilityRole="switch"
+          aria-checked={showMatching}
+          accessibilityState={{ checked: showMatching }}
+          accessibilityLabel="Show matching areas"
+          onPress={() => setShowMatching(!showMatching)}
+          style={styles.row}
+        >
           <View style={styles.rowText}>
             <Txt>Show matching areas</Txt>
             <Txt variant="small" color="muted">
               Shades the uncolored areas of the color you picked.
             </Txt>
           </View>
-          <Switch
-            value={showMatching}
-            onValueChange={setShowMatching}
-            accessibilityLabel="Show matching areas"
-            trackColor={{ true: colors.primary, false: colors.line }}
-          />
-        </View>
+          {/* The whole row is the switch, so the target is the row, not a 40 x 20 control. */}
+          <View
+            style={[styles.track, { backgroundColor: showMatching ? colors.primary : colors.line }]}
+          >
+            <View
+              style={[
+                styles.thumb,
+                {
+                  backgroundColor: colors.surface,
+                  alignSelf: showMatching ? 'flex-end' : 'flex-start',
+                },
+              ]}
+            />
+          </View>
+        </Pressable>
       </View>
     </View>
   );
@@ -107,4 +122,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  track: { width: 52, height: 32, borderRadius: 16, padding: 3, justifyContent: 'center' },
+  thumb: { width: 26, height: 26, borderRadius: 13 },
 });

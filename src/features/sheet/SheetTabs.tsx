@@ -3,6 +3,7 @@ import { effectiveTab } from '@/game/sheet';
 import type { SheetTab } from '@/store/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radii } from '@/theme/tokens';
+import { tabKeyProps } from '@/ui/tablistKeys';
 import { Txt } from '@/ui/Txt';
 
 const TABS: { key: SheetTab; label: string }[] = [
@@ -25,6 +26,7 @@ export interface SheetTabsProps {
 export function SheetTabs({ tab, complete, onSelect }: SheetTabsProps) {
   const { colors } = useTheme();
   const current = effectiveTab(tab, complete);
+  const enabled = TABS.map((t) => t.key).filter((k) => k !== 'reflect' || complete);
   return (
     <View>
       <View accessibilityRole="tablist" style={styles.row}>
@@ -34,6 +36,7 @@ export function SheetTabs({ tab, complete, onSelect }: SheetTabsProps) {
           return (
             <Pressable
               key={t.key}
+              {...(disabled ? null : tabKeyProps(enabled, t.key, selected, onSelect))}
               accessibilityRole="tab"
               accessibilityLabel={disabled ? 'Reflect, unlocks when you finish' : t.label}
               aria-selected={selected}

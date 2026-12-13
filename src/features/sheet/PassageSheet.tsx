@@ -1,5 +1,12 @@
 import { useCallback, type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  BackHandler,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -21,7 +28,8 @@ import {
   sheetHeightFor,
   shownSetIndex,
 } from '@/game/sheet';
-import { unlockedSetCount } from '@/game/unlock';
+import { hasAnyReflection } from '@/game/shareText';
+import { regionsUntilUnlock, unlockedSetCount } from '@/game/unlock';
 import { usePlayLayout } from '@/render/layout';
 import { useProgress } from '@/store/progress';
 import { isGuarded, useSession, type SheetTab } from '@/store/session';
@@ -37,6 +45,7 @@ import { LatestTab } from './LatestTab';
 import { PassageTab } from './PassageTab';
 import { ReflectTab } from './ReflectTab';
 import { SheetTabs } from './SheetTabs';
+import { keepRange } from '@/ui/noBreak';
 
 /**
  * The verse sheet plus the floating "Passage" / "New verses" button. Mounted once by the
@@ -45,7 +54,7 @@ import { SheetTabs } from './SheetTabs';
  *
  * Reads and writes:
  * - useSession: sheetOpen, tab, page, autoOpenedAt (openSheet, hideSheet, setTab, setPage),
- *   setModal('share') from Reflect's "Share my reflection".
+ *   setModal('share') from the footer's "Share my reflection" on the Reflect tab.
  * - useProgress: seenSetIndex (markSetsSeen), reflection (setReflection).
  * - usePlayLayout(): writes sheetHeight, reads chromeBottom to place the floating button.
  *
@@ -81,11 +90,29 @@ export function PassageSheet({ lp, filledCount, complete }: PassageSheetProps) {
   const storedTab = useSession((s) => s.tab);
   const page = useSession((s) => s.page);
   const seenSetIndex = useProgress((s) => s.byPassage[id]?.seenSetIndex ?? -1);
+  const canShare = useProgress((s) => {
+    const r = s.byPassage[id]?.reflection;
+    return !!r && hasAnyReflection(r);
+  });
+  const modal = useSession((s) => s.modal);
+  const shareButton = useRef<ComponentRef<typeof View>>(null);
+  const prevModal = useRef(modal);
+
+  // The share preview closes back onto the button that opened it.
+  useEffect(() => {
+    if (prevModal.current === 'share' && modal === 'none') {
+      const t = setTimeout(() => focusRef(shareButton), 150);
+      prevModal.current = modal;
+      return () => clearTimeout(t);
+    }
+    prevModal.current = modal;
+  }, [modal]);
 
   const sets = lp.passage.sets;
   const unlockedCount = unlockedSetCount(sets, filledCount, lp.geometry.count);
   const tab = effectiveTab(storedTab, complete);
   const unread = hasUnread(seenSetIndex, unlockedCount);
+  const untilNext = regionsUntilUnlock(sets, unlockedCount, filledCount, lp.geometry.count);
 
   // Snapshot what was seen when the sheet opened, so the "New" badge survives markSetsSeen.
   // Also remember whether the user has hidden the sheet once: the swipe hint stops after that.
@@ -164,6 +191,18 @@ export function PassageSheet({ lp, filledCount, complete }: PassageSheetProps) {
       return true;
     });
     return () => sub.remove();
+  }, [sheetOpen]);
+
+  // Web: Escape closes the sheet, unless a dialog above it is open (it handles its own Escape).
+  useEffect(() => {
+    if (!sheetOpen || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || useSession.getState().modal !== 'none') return;
+      e.preventDefault();
+      useSession.getState().hideSheet();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, [sheetOpen]);
 
   // Sets count as seen once the sheet shows them.
@@ -251,7 +290,7 @@ export function PassageSheet({ lp, filledCount, complete }: PassageSheetProps) {
                   tabIndex={-1}
                   style={styles.title}
                 >
-                  <Txt variant="heading">{lp.passage.reference}</Txt>
+                  <Txt variant="heading">{keepRange(lp.passage.reference)}</Txt>
                 </View>
                 <IconButton accessibilityLabel="Hide passage" onPress={hide}>
                   <Icon name="chevronDown" color={colors.text} />
@@ -290,11 +329,35 @@ export function PassageSheet({ lp, filledCount, complete }: PassageSheetProps) {
                 Swipe down or tap the arrow to keep coloring
               </Txt>
             )}
-            <Button label={action.label} onPress={onPrimary} />
+            {tab === 'reflect' && canShare ? (
+              <View style={styles.footerRow}>
+                <View ref={shareButton} style={styles.footerShare}>
+                  <Button
+                    kind="secondary"
+                    icon="share"
+                    label="Share reflection"
+                    accessibilityLabel="Share my reflection"
+                    onPress={() => useSession.getState().setModal('share')}
+                  />
+                </View>
+                <View style={styles.footerCell}>
+                  <Button label={action.label} onPress={onPrimary} />
+                </View>
+              </View>
+            ) : (
+              <Button label={action.label} onPress={onPrimary} />
+            )}
           </View>
         </Animated.View>
       )}
-      {!sheetOpen && <FloatingButton ref={floating} unread={unread} onPress={openFromButton} />}
+      {!sheetOpen && (
+        <FloatingButton
+          ref={floating}
+          unread={unread}
+          untilNext={untilNext}
+          onPress={openFromButton}
+        />
+      )}
     </View>
   );
 }
@@ -324,5 +387,8 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   bodyContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
   footer: { paddingHorizontal: 20, paddingTop: 8 },
+  footerRow: { flexDirection: 'row', gap: 12 },
+  footerShare: { flex: 3 },
+  footerCell: { flex: 2 },
   swipeHint: { textAlign: 'center', marginBottom: 8 },
 });

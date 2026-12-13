@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -7,36 +7,19 @@ import {
   type StyleProp,
   type TextStyle,
 } from 'react-native';
-import { hasAnyReflection } from '@/game/shareText';
 import { useProgress } from '@/store/progress';
-import { useSession } from '@/store/session';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radii, type } from '@/theme/tokens';
-import { Button } from '@/ui/Button';
-import { focusRef } from '@/ui/focus';
 import { Txt } from '@/ui/Txt';
 
 /**
  * Observe, Apply, Pray. Free writing only: no highlighting or formatting tools. Apply and Pray
  * sit behind an "Add a line" toggle. Everything is optional and saved per passage as you type.
+ * "Share my reflection" lives in the sheet footer so it is always in view.
  */
 export function ReflectTab({ passageId }: { passageId: string }) {
   const { colors } = useTheme();
   const reflection = useProgress((s) => s.byPassage[passageId]?.reflection);
-  const modal = useSession((s) => s.modal);
-  const shareLink = useRef<ComponentRef<typeof View>>(null);
-  const prevModal = useRef(modal);
-
-  // The share preview closes back onto the link that opened it.
-  useEffect(() => {
-    if (prevModal.current === 'share' && modal === 'none') {
-      const t = setTimeout(() => focusRef(shareLink), 150);
-      prevModal.current = modal;
-      return () => clearTimeout(t);
-    }
-    prevModal.current = modal;
-  }, [modal]);
-
   if (!reflection) return null;
   const set = useProgress.getState().setReflection;
 
@@ -87,16 +70,6 @@ export function ReflectTab({ passageId }: { passageId: string }) {
         onChange={(t) => set(passageId, { pray: t })}
         inputStyle={inputStyle}
       />
-
-      {hasAnyReflection(reflection) && (
-        <View ref={shareLink} style={styles.share}>
-          <Button
-            kind="text"
-            label="Share my reflection"
-            onPress={() => useSession.getState().setModal('share')}
-          />
-        </View>
-      )}
     </View>
   );
 }
@@ -121,6 +94,12 @@ function OptionalField({
   inputStyle,
 }: OptionalFieldProps) {
   const { colors } = useTheme();
+  // Focus the field only when the user just opened it, not when it was already open.
+  const [focusOnOpen, setFocusOnOpen] = useState(false);
+  const toggle = () => {
+    setFocusOnOpen(!open);
+    onToggle();
+  };
   return (
     <View style={[styles.section, { borderTopColor: colors.line }]}>
       <View style={styles.titleRow}>
@@ -131,7 +110,7 @@ function OptionalField({
           accessibilityRole="button"
           accessibilityLabel={open ? `Hide ${title} line` : `Add a line to ${title}`}
           aria-expanded={open}
-          onPress={onToggle}
+          onPress={toggle}
           style={styles.toggle}
         >
           <Txt variant="label" color="text" style={styles.toggleText}>
@@ -149,6 +128,7 @@ function OptionalField({
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
           style={[inputStyle, styles.short]}
+          autoFocus={focusOnOpen}
         />
       )}
     </View>
@@ -177,5 +157,4 @@ const styles = StyleSheet.create({
   section: { marginTop: 12, borderTopWidth: 1 },
   toggle: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   toggleText: { textDecorationLine: 'underline' },
-  share: { marginTop: 12, alignItems: 'flex-start' },
 });

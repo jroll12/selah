@@ -5,6 +5,7 @@ import { Icon } from '@/ui/Icon';
 import { Txt } from '@/ui/Txt';
 import { cardAria, cardState, type LibraryEntry } from './sections';
 import { Thumbnail } from './Thumbnail';
+import { keepRange } from '@/ui/noBreak';
 
 const CARD_WIDTH = 156;
 
@@ -25,7 +26,7 @@ function PassageCard({ entry, onOpen }: { entry: LibraryEntry; onOpen(id: string
     >
       <Thumbnail lp={entry.lp} filled={entry.filled} width={CARD_WIDTH - 16} />
       <Txt variant="label" numberOfLines={2}>
-        {item.title}
+        {keepRange(item.title)}
       </Txt>
       <View style={styles.stateRow}>
         {item.completed && <Icon name="check" size={16} color={colors.muted} />}

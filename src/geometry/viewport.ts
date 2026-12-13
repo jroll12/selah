@@ -37,6 +37,17 @@ export function fitScale(canvas: Size, puzzle: Size): number {
   return Math.min(canvas.width / puzzle.width, canvas.height / puzzle.height);
 }
 
+/**
+ * Zoom for the first view of a fresh drawing: enough to fill the canvas (cover), kept between
+ * 1.5 and 3 so numbers are readable but the picture still has context.
+ */
+export function firstViewZoom(canvas: Size, puzzle: Size): number {
+  const fit = fitScale(canvas, puzzle);
+  if (fit <= 0) return 1;
+  const cover = Math.max(canvas.width / puzzle.width, canvas.height / puzzle.height);
+  return Math.min(3, Math.max(1.5, cover / fit));
+}
+
 export function clampZoom(zoom: number): number {
   'worklet';
   return Math.min(ZOOM.max, Math.max(ZOOM.min, zoom));
