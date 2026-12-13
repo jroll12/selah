@@ -20,6 +20,7 @@ import { unfinishedColors } from '@/game/progress';
 import { inkOn } from '@/theme/contrast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, swatch } from '@/theme/tokens';
+import { tabKeyProps } from '@/ui/tablistKeys';
 import { ProgressRing } from './ProgressRing';
 
 /** Gap between the swatch and its progress ring, and the ring's stroke. */
@@ -28,7 +29,7 @@ const RING_STROKE = 3;
 const RING_SIZE = swatch.selectedSize + 2 * (RING_GAP + RING_STROKE);
 const SLOT = RING_SIZE + 6;
 /** A finished color shows its check this long, then collapses out of the strip. */
-const CHECK_MS = 500;
+const CHECK_MS = 900;
 const COLLAPSE_MS = 220;
 
 export interface PaletteStripProps {
@@ -95,6 +96,9 @@ export function PaletteStrip({ lp, remaining, selected, onSelect }: PaletteStrip
     width.current = e.nativeEvent.layout.width;
   };
 
+  // Keyboard (web): the strip is one Tab stop; arrow keys move between colors.
+  const tabStop = selected !== null && list.includes(selected) ? selected : list[0];
+
   return (
     <ScrollView
       ref={scroller}
@@ -120,6 +124,7 @@ export function PaletteStrip({ lp, remaining, selected, onSelect }: PaletteStrip
         return (
           <Slot key={n} collapsing={done} reduceMotion={reduceMotion}>
             <Pressable
+              {...(done ? null : tabKeyProps(list, n, n === tabStop, onSelect))}
               accessibilityRole="tab"
               accessibilityLabel={label}
               aria-selected={on}

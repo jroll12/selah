@@ -34,6 +34,7 @@ function fake(id: string, tags: string[], over: Partial<LibraryEntry['item']> = 
       percent: 0,
       started: false,
       completed: false,
+      lastFillAt: 0,
       ...over,
     },
   };
@@ -159,6 +160,40 @@ describe('buildSections', () => {
 
   it('handles no passages', () => {
     const s = buildSections([]);
-    expect(s).toEqual({ hero: null, popular: [], newest: [], completed: [] });
+    expect(s).toEqual({ hero: null, seasonal: [], popular: [], newest: [], completed: [] });
+  });
+
+  it('makes the most recently colored unfinished passage the hero', () => {
+    const a = fake('a', ['popular']);
+    const b = fake('b', ['new'], { started: true, filledCount: 3, lastFillAt: 100 });
+    const c = fake('c', ['new'], { started: true, filledCount: 9, lastFillAt: 200 });
+    const done = fake('d', ['new'], { completed: true, started: true, lastFillAt: 300 });
+    const s = buildSections([a, b, c, done]);
+    expect(s.hero).toBe(c);
+    expect(s.newest).toEqual([b]);
+    expect(s.popular).toEqual([a]);
+  });
+
+  it('shows a Christmas row in November and December only, without repeats', () => {
+    const a = fake('a', ['popular']);
+    const xmas = fake('luke', ['new', 'christmas']);
+    const other = fake('o', ['new']);
+    const dec = buildSections([a, xmas, other], new Date(2026, 11, 13));
+    expect(dec.seasonal).toEqual([{ title: 'Christmas', entries: [xmas] }]);
+    expect(dec.newest).toEqual([other]);
+    const july = buildSections([a, xmas, other], new Date(2026, 6, 1));
+    expect(july.seasonal).toEqual([]);
+    expect(july.newest).toEqual([xmas, other]);
+  });
+});
+
+describe('percent text', () => {
+  it('never shows 0% once an area is colored', () => {
+    expect(cardState(fake('a', [], { started: true, filledCount: 1, percent: 0 }).item)).toBe(
+      '<1% colored',
+    );
+    expect(cardAria(fake('a', [], { started: true, filledCount: 1, percent: 0 }).item)).toBe(
+      'a, less than 1 percent colored',
+    );
   });
 });

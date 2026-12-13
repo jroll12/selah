@@ -16,6 +16,8 @@ export interface LibraryItem {
   percent: number;
   started: boolean;
   completed: boolean;
+  /** When the last area was filled, in ms since epoch; 0 when unknown or never. */
+  lastFillAt: number;
 }
 
 export interface LibraryEntry {
@@ -51,35 +53,75 @@ export function summarizePassage(
       percent: percentFilled(derived.filledCount, total),
       started: derived.filledCount > 0,
       completed,
+      lastFillAt: valid?.lastFillAt ?? 0,
     },
     lp,
     filled: derived.filled,
   };
 }
 
+/**
+ * Seasonal rows, shown above Popular during their months (1 = January). A passage joins a row
+ * through its content tag; no schema change.
+ */
+export const SEASONS: readonly { tag: string; title: string; months: readonly number[] }[] = [
+  { tag: 'christmas', title: 'Christmas', months: [11, 12] },
+];
+
+export interface SeasonRow {
+  title: string;
+  entries: LibraryEntry[];
+}
+
 export interface LibrarySections {
   /**
-   * First passage (registry order) that is not completed. When every passage is done, the
-   * first one, so the card can offer "View". Null only when there are no passages.
+   * The unfinished passage filled most recently. With none started, the first passage
+   * (registry order) not completed. When every passage is done, the first one, so the card
+   * can offer "View". Null only when there are no passages.
    */
   hero: LibraryEntry | null;
+  /** In-season rows with at least one entry. */
+  seasonal: SeasonRow[];
   popular: LibraryEntry[];
   newest: LibraryEntry[];
   completed: LibraryEntry[];
 }
 
+function pickHero(entries: readonly LibraryEntry[]): LibraryEntry | null {
+  let recent: LibraryEntry | null = null;
+  for (const e of entries) {
+    if (e.item.completed || !e.item.started) continue;
+    if (!recent || e.item.lastFillAt > recent.item.lastFillAt) recent = e;
+  }
+  return recent ?? entries.find((e) => !e.item.completed) ?? entries[0] ?? null;
+}
+
 /**
- * Splits entries (already in registry order) into the hero and the three rows.
- * Popular and New skip the hero and skip completed passages, which live in Completed.
- * Empty rows are left empty; the screen hides them.
+ * Splits entries (already in registry order) into the hero and the rows. Seasonal rows, then
+ * Popular and New, skip the hero and completed passages, which live in Completed. A passage in
+ * a seasonal row is not repeated in Popular or New. Empty rows are left out or left empty.
  */
-export function buildSections(entries: readonly LibraryEntry[]): LibrarySections {
-  const hero = entries.find((e) => !e.item.completed) ?? entries[0] ?? null;
+export function buildSections(
+  entries: readonly LibraryEntry[],
+  now: Date = new Date(),
+): LibrarySections {
+  const hero = pickHero(entries);
   const open = (e: LibraryEntry) => e !== hero && !e.item.completed;
+  const month = now.getMonth() + 1;
+  const inSeason = new Set<LibraryEntry>();
+  const seasonal: SeasonRow[] = [];
+  for (const season of SEASONS) {
+    if (!season.months.includes(month)) continue;
+    const rows = entries.filter((e) => open(e) && e.item.tags.includes(season.tag));
+    rows.forEach((e) => inSeason.add(e));
+    if (rows.length > 0) seasonal.push({ title: season.title, entries: rows });
+  }
+  const rest = (e: LibraryEntry) => open(e) && !inSeason.has(e);
   return {
     hero,
-    popular: entries.filter((e) => open(e) && e.item.tags.includes('popular')),
-    newest: entries.filter((e) => open(e) && e.item.tags.includes('new')),
+    seasonal,
+    popular: entries.filter((e) => rest(e) && e.item.tags.includes('popular')),
+    newest: entries.filter((e) => rest(e) && e.item.tags.includes('new')),
     completed: entries.filter((e) => e.item.completed),
   };
 }
@@ -109,10 +151,14 @@ export function heroAria(item: LibraryItem): string {
 /** Short state text on a small card. Always text, never color alone. */
 export function cardState(item: LibraryItem): string {
   if (item.completed) return 'Completed';
-  if (item.started) return `${item.percent}% colored`;
+  if (item.started) return item.percent === 0 ? '<1% colored' : `${item.percent}% colored`;
   return 'Not started';
 }
 
 export function cardAria(item: LibraryItem): string {
-  return `${item.title}, ${cardState(item)}`;
+  const state =
+    item.started && !item.completed && item.percent === 0
+      ? 'less than 1 percent colored'
+      : cardState(item);
+  return `${item.title}, ${state}`;
 }

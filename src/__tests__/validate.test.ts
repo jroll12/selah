@@ -71,8 +71,8 @@ describe('content validator', () => {
 
   it('fails when set percents do not go up', () => {
     const p = base();
-    p.sets[1]!.unlockAtPercent = 5;
-    failsWith(p, /must be greater than 12/);
+    p.sets[1]!.unlockAtPercent = 4;
+    failsWith(p, /must be greater than 5/);
   });
 
   it('fails when the last set is not at 100', () => {

@@ -25,6 +25,8 @@ export interface PassageProgress {
   seenSetIndex: number;
   completedAt: number | null;
   completionSeen: boolean;
+  /** When the last area was filled. Optional: progress saved before it existed has none. */
+  lastFillAt?: number;
   reflection: Reflection & { applyOpen: boolean; prayOpen: boolean };
 }
 
@@ -141,6 +143,7 @@ export const useProgress = create<ProgressState>()(
             [id]: {
               ...progress,
               order: [...progress.order, region],
+              lastFillAt: Date.now(),
               selected: selected ?? progress.selected,
               completedAt: completed ? Date.now() : progress.completedAt,
             },

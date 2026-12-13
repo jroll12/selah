@@ -58,6 +58,7 @@ export interface PuzzleCanvasHandle {
   getViewport(): Viewport;
   /** Points per puzzle unit at zoom 1 for the current view size. */
   getFitScale(): number;
+  getCanvasSize(): Size;
 }
 
 export interface PuzzleCanvasProps {
@@ -77,6 +78,8 @@ export interface PuzzleCanvasProps {
   onDoubleTap?(): void;
   /** Called when a gesture or animation settles. Persist it here. */
   onViewportSettled(v: Viewport): void;
+  /** Called once, when the canvas first has a size. */
+  onFirstLayout?(): void;
   /** Region to ring in gold for HINT_MS, or null. */
   hintRegion?: number | null;
   /** Draw outlines on unfilled regions (off during the replay). Default true. */
@@ -96,6 +99,7 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
     onTapPuzzle,
     onDoubleTap,
     onViewportSettled,
+    onFirstLayout,
     hintRegion = null,
     outlines = true,
     hideNumbers = false,
@@ -113,13 +117,18 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
   // View size: shared value for worklets, state for JS-side hit testing and outline width.
   const size = useSharedValue<SkSize>({ width: 0, height: 0 });
   const [jsSize, setJsSize] = useState<Size>({ width: 0, height: 0 });
+  const laidOut = useRef(false);
   const onLayout = useCallback(
     (e: LayoutChangeEvent) => {
       const { width, height } = e.nativeEvent.layout;
       size.set({ width, height });
       setJsSize({ width, height });
+      if (!laidOut.current && width > 0 && height > 0) {
+        laidOut.current = true;
+        onFirstLayout?.();
+      }
     },
-    [size],
+    [onFirstLayout, size],
   );
 
   const zoom = useSharedValue(initialViewport.zoom);
@@ -281,6 +290,7 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
       animateTo,
       getViewport: () => ({ zoom: zoom.get(), cx: cx.get(), cy: cy.get() }),
       getFitScale: () => fitScale(size.get(), puzzle),
+      getCanvasSize: () => size.get(),
     }),
     [animateTo, cx, cy, puzzle, size, zoom],
   );
@@ -288,9 +298,18 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
   // Gestures. Pinch zooms around the focal point; one finger pans; taps act immediately.
   const start = useSharedValue({ zoom: 1, px: 0, py: 0 });
   const lastTap = useRef<TapStamp | null>(null);
+  // Time of the last finger down, from the touch event itself. A fill can keep the JS thread
+  // busy for a while, so the second tap of a double tap may be handled late; timing taps by
+  // when the handler runs would then miss the double tap.
+  const lastDownAt = useRef<number | null>(null);
+  const onTouchDown = useCallback((e: { timeStamp?: number; nativeEvent?: unknown }) => {
+    lastDownAt.current = downTime(e);
+  }, []);
   const handleTap = useCallback(
     (x: number, y: number) => {
-      const stamp = { t: Date.now(), x, y };
+      const t = lastDownAt.current ?? Date.now();
+      lastDownAt.current = null;
+      const stamp = { t, x, y };
       const maybeDouble = isSecondTap(lastTap.current, stamp);
       const s = fitScale(size.value, puzzle) * zoom.value;
       if (s <= 0) return;
@@ -367,7 +386,14 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
 
   return (
     <GestureDetector gesture={gesture}>
-      <View style={[styles.fill, webNoTouchScroll, style]} onLayout={onLayout} collapsable={false}>
+      <View
+        style={[styles.fill, webNoTouchScroll, style]}
+        onLayout={onLayout}
+        {...(Platform.OS === 'web'
+          ? { onPointerDown: onTouchDown }
+          : { onTouchStart: onTouchDown })}
+        collapsable={false}
+      >
         <Canvas style={styles.fill}>
           <Group transform={groupTransform}>
             <Picture picture={picture} />
@@ -398,6 +424,21 @@ export const PuzzleCanvas = forwardRef<PuzzleCanvasHandle, PuzzleCanvasProps>(fu
 });
 
 /** On web, stop the browser from scrolling or zooming the page while the user pans the art. */
+/**
+ * When the finger went down, in Date.now() time where the platform allows it. On web the DOM
+ * timeStamp counts from performance.timeOrigin. On native the event timestamp uses its own
+ * clock; Date.now() is the fallback for both, and a mixed pair just reads as two single taps.
+ */
+function downTime(e: { timeStamp?: number; nativeEvent?: unknown }): number | null {
+  if (Platform.OS === 'web') {
+    const t = e.timeStamp;
+    const origin = typeof performance !== 'undefined' ? performance.timeOrigin : undefined;
+    return typeof t === 'number' && t > 0 && typeof origin === 'number' ? origin + t : null;
+  }
+  const t = (e.nativeEvent as { timestamp?: number } | undefined)?.timestamp;
+  return typeof t === 'number' && t > 0 ? t : null;
+}
+
 const webNoTouchScroll =
   Platform.OS === 'web' ? ({ touchAction: 'none' } as unknown as ViewStyle) : null;
 

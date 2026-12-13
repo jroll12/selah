@@ -4,6 +4,8 @@
 **Surface evaluated:** Library, drawing screen, verse sheet (Latest, Passage, Reflect), completion card, share preview, settings. Passages used: Psalm 23, 1 Samuel 17:45-47, Luke 2:8-14.
 **Evidence base:** The live web export (dev menu on) driven in a real browser at 390 x 844 with touch events, keyboard and screenshots. Five simulated personas ran 15 to 60 driver calls each. I re-checked the claims that carry the most weight myself. **Confidence: Medium to High for what the app does, Low to Medium for what people would feel.**
 
+> **Status (2026-12-13):** every finding below has a fix in the app except the three declined items. The list of changes and the reasons for the declines are in `PLAN.md`, "Changes from the usability study". The fixes were checked in the same web build with a scripted browser pass, not with new persona sessions.
+
 > **How to read this:** This is a predictive evaluation, not user research. The five personas were all played by the same AI model, so agreement between them is weaker evidence than agreement between five real people. Severity ratings and success predictions are directional. Section 9 lists what only real users or a native build can answer.
 
 ## 1. Executive summary

@@ -4,13 +4,21 @@ import {
   deriveProgress,
   nextSelectedColor,
   percentFilled,
+  percentText,
+  percentWords,
   unfinishedColors,
 } from '../game/progress';
 import { fillsToUnlock, lockedSetText, regionsUntilUnlock, unlockedSetCount } from '../game/unlock';
 import { hintZoom, pickHintRegion } from '../game/hint';
 import { numberStyle } from '../game/numberStyle';
 import { replayCount } from '../game/replay';
-import { filledAnnouncement, puzzleSummary, wrongColorMessage } from '../game/copy';
+import {
+  colorDoneMessage,
+  filledAnnouncement,
+  firstFillMessage,
+  puzzleSummary,
+  wrongColorMessage,
+} from '../game/copy';
 import { buildShareText, canShare, defaultShareInclude, hasAnyReflection } from '../game/shareText';
 import { contentKey } from '../content/contentKey';
 import { sortPassages } from '../content/order';
@@ -20,18 +28,18 @@ const psalm = readPsalm23();
 const g = buildGeometry(psalm);
 
 describe('unlock thresholds on Psalm 23 (371 regions)', () => {
-  it('unlocks six one-verse sets at 45, 104, 171, 238, 305 and 371 fills', () => {
-    expect(psalm.sets.map((s) => fillsToUnlock(s, 371))).toEqual([45, 104, 171, 238, 305, 371]);
-    expect(unlockedSetCount(psalm.sets, 44, 371)).toBe(0);
-    expect(unlockedSetCount(psalm.sets, 45, 371)).toBe(1);
-    expect(unlockedSetCount(psalm.sets, 103, 371)).toBe(1);
-    expect(unlockedSetCount(psalm.sets, 104, 371)).toBe(2);
+  it('unlocks six one-verse sets at 19, 90, 160, 231, 301 and 371 fills', () => {
+    expect(psalm.sets.map((s) => fillsToUnlock(s, 371))).toEqual([19, 90, 160, 231, 301, 371]);
+    expect(unlockedSetCount(psalm.sets, 18, 371)).toBe(0);
+    expect(unlockedSetCount(psalm.sets, 19, 371)).toBe(1);
+    expect(unlockedSetCount(psalm.sets, 89, 371)).toBe(1);
+    expect(unlockedSetCount(psalm.sets, 90, 371)).toBe(2);
     expect(unlockedSetCount(psalm.sets, 370, 371)).toBe(5);
     expect(unlockedSetCount(psalm.sets, 371, 371)).toBe(6);
   });
 
   it('counts regions left to unlock', () => {
-    expect(regionsUntilUnlock(psalm.sets, 3, 200, 371)).toBe(38);
+    expect(regionsUntilUnlock(psalm.sets, 3, 200, 371)).toBe(31);
     expect(regionsUntilUnlock(psalm.sets, 0, 200, 371)).toBe(0);
     expect(lockedSetText(1)).toBe('Color 1 more area to unlock');
     expect(lockedSetText(42)).toBe('Color 42 more areas to unlock');
@@ -60,6 +68,10 @@ describe('progress', () => {
     expect(percentFilled(370, 371)).toBe(99);
     expect(percentFilled(371, 371)).toBe(100);
     expect(percentFilled(0, 371)).toBe(0);
+    expect(percentText(0, 371)).toBe('0%');
+    expect(percentText(1, 371)).toBe('<1%');
+    expect(percentText(4, 371)).toBe('1%');
+    expect(percentWords(1, 371)).toBe('less than 1 percent');
   });
 
   it('keeps the color, then advances to the next higher unfinished number, wrapping', () => {
@@ -133,6 +145,13 @@ describe('copy', () => {
       'Psalm 23, 34 percent colored, color 12 selected, 6 areas left in this color',
     );
     expect(puzzleSummary('Psalm 23', 100, null, 0)).toBe('Psalm 23, 100 percent colored, complete');
+    expect(puzzleSummary('Psalm 23', 'less than 1 percent', 1, 4)).toBe(
+      'Psalm 23, less than 1 percent colored, color 1 selected, 4 areas left in this color',
+    );
+    expect(firstFillMessage(3, 5)).toBe('Colored. 5 areas of color 3 to go.');
+    expect(firstFillMessage(3, 1)).toBe('Colored. 1 area of color 3 to go.');
+    expect(firstFillMessage(3, 0)).toBe('Colored. Color 3 is finished.');
+    expect(colorDoneMessage(7)).toBe('Color 7 is finished.');
     expect(filledAnnouncement(5, 0)).toMatch(/finished/);
   });
 });

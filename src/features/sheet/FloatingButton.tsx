@@ -11,18 +11,21 @@ const GAP_ABOVE_CHROME = 12;
 
 export interface FloatingButtonProps {
   unread: boolean;
+  /** Areas left before the next verse unlocks; 0 when none is locked. */
+  untilNext: number;
   onPress(): void;
 }
 
 /**
  * "Passage" or "New verses" with a static dot, bottom right just above the palette strip.
- * No animation. The words carry the state; the dot is extra.
+ * While a verse is still locked it adds "Next verse in N areas" so progress toward the next
+ * verse is visible without opening the sheet. No animation. The words carry the state.
  */
 export const FloatingButton = forwardRef<ComponentRef<typeof View>, FloatingButtonProps>(
-  function FloatingButton({ unread, onPress }, ref) {
+  function FloatingButton({ unread, untilNext, onPress }, ref) {
     const { colors } = useTheme();
     const { chromeBottom } = usePlayLayout();
-    const label = floatingLabel(unread);
+    const label = floatingLabel(unread, untilNext);
     const style = useAnimatedStyle(() => ({ bottom: chromeBottom.get() + GAP_ABOVE_CHROME }));
     return (
       <Animated.View style={[styles.wrap, style]} pointerEvents="box-none">
@@ -36,9 +39,16 @@ export const FloatingButton = forwardRef<ComponentRef<typeof View>, FloatingButt
             { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 },
           ]}
         >
-          <Txt variant="label" color="onPrimary">
-            {label.text}
-          </Txt>
+          <View>
+            <Txt variant="label" color="onPrimary">
+              {label.text}
+            </Txt>
+            {label.meter && (
+              <Txt variant="small" color="onPrimary" style={styles.meter}>
+                {label.meter}
+              </Txt>
+            )}
+          </View>
           {unread && <View style={[styles.dot, { backgroundColor: colors.onPrimary }]} />}
         </Pressable>
       </Animated.View>
@@ -62,4 +72,5 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  meter: { fontSize: 12, lineHeight: 15, opacity: 0.9 },
 });

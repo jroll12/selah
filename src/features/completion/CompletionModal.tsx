@@ -15,6 +15,7 @@ import { StatusLine } from '@/ui/StatusLine';
 import { Txt } from '@/ui/Txt';
 import { printArt, saveArt, shareArt } from './exportArt';
 import { SAVE_COPY } from './exportSpec';
+import { keepRange } from '@/ui/noBreak';
 
 /** Long enough for the modal's fade out (about 300ms on web) to finish. */
 const MODAL_CLOSE_MS = 350;
@@ -140,7 +141,7 @@ function CompleteCard({
         <View style={styles.titleBox}>
           <View ref={headingRef} accessible accessibilityRole="header" tabIndex={-1}>
             <Txt variant="title" style={styles.center}>
-              {`${lp.passage.title} complete`}
+              {`${keepRange(lp.passage.title)} complete`}
             </Txt>
           </View>
           <Txt variant="small" color="muted" style={styles.center}>
@@ -160,7 +161,7 @@ function CompleteCard({
             onPress={() => run('save')}
           />
           <Button
-            label="Share"
+            label="Share picture"
             accessibilityLabel="Share picture"
             kind="secondary"
             icon="share"
